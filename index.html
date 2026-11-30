@@ -335,7 +335,7 @@ function renderDash(d){
     <div class="kpi"><span>ปลาคงเหลือ</span><b class="num">${fmt(d.fish.kg,0)} กก.</b><small>มูลค่าประมาณ ${baht(d.fish.value)}</small></div>
     <div class="kpi"><span>ค่าแรง+OT • เดือนนี้</span><b class="num">${baht(M.labor+M.ot)}</b><small>${pct(M.labor+M.ot,M.cost)} ของต้นทุน • OT ${baht(M.ot)}</small></div>
     <div class="kpi"><span>ผลิต • สัปดาห์นี้</span><b class="num">${fmt(W.good)} กป</b><small>เสีย ${fmt(W.bad)} (${pct(W.bad,W.good+W.bad)}) • ลงกล่อง ${fmt(W.packed)}</small></div>
-    ${d.waste?[['กระป๋องเสีย','cw','cu'],['ฝากระป๋องเสีย','lw','lu']].map(([t,w,u])=>{const m=d.waste.month,T=d.waste.today,K=d.waste.week;return `<div class="kpi"><span>${t} • เดือนนี้</span><b class="num">${fmt(m[w])}</b><small>${m[w]+m[u]?(m[w]/(m[w]+m[u])*100).toFixed(1)+'% ของที่ใช้ • ':''}วันนี้ ${fmt(T[w])} • สัปดาห์ ${fmt(K[w])}</small></div>`;}).join(''):''}
+    ${d.waste?[['กระป๋องเสีย','cw','cu','cv'],['ฝากระป๋องเสีย','lw','lu','lv']].map(([t,w,u,v])=>{const m=d.waste.month,T=d.waste.today,K=d.waste.week;return `<div class="kpi"><span>${t} • เดือนนี้</span><b class="num">${fmt(m[w])}</b><small>${m[v]?baht(m[v])+' • ':''}${m[w]+m[u]?(m[w]/(m[w]+m[u])*100).toFixed(1)+'% ของที่ใช้ • ':''}วันนี้ ${fmt(T[w])} • สัปดาห์ ${fmt(K[w])}</small></div>`;}).join(''):''}
     <div class="kpi"><span>สินค้าพร้อมขาย</span><b class="num">${fmt(fgTot.r)} กป</b><small>รอติดฉลาก ${fmt(fgTot.wl)} • รอลงกล่อง ${fmt(fgTot.wb)}</small></div>
     <div class="kpi"><span>จ่ายออก • เดือนนี้</span><b class="num">${fmt(d.dispatch.cans)} กป</b><small>เงินรับหน้าร้าน ${baht(d.dispatch.cash)}</small></div>
   </div>
@@ -614,14 +614,14 @@ function fMove(){
 function fUse(){
   const quick=M().items.filter(i=>i.cat==='วัตถุดิบ'||i.name==='กระป๋อง'||i.name==='ฝากระป๋อง'||/^เทปใส/.test(i.name));
   shell('use',`<section class="panel"><div class="field"><span class="lbl">ประเภท</span>${seg('type',[['ใช้ผลิต','ใช้ผลิตจริง'],['ตัดเสีย','ตัดเสีย / ทิ้ง']],'ใช้ผลิต')}</div>
-  <div class="field"><label for="from">ตัดจาก</label><select id="from"></select></div>
+  <div class="field"><label for="from">ตัดจาก</label><select id="from"></select><div class="hint">กระป๋อง ฝา ซอส: เลือก <b>คลังวัตถุดิบ</b> • เลือก ไลน์ผลิต เฉพาะของที่เบิกเข้าไลน์ไว้แล้ว</div></div>
   <div class="warnbox">ปลา: บันทึกในหน้า <b>ผลิต</b> • ฉลากและกล่อง: ตัดอัตโนมัติจากหน้า <b>ติดฉลาก</b> และ <b>ลงกล่อง</b></div></section>
   <section class="panel"><h3>วัตถุดิบซอส กระป๋อง ฝา เทปใส</h3><div class="hint">กรอกเฉพาะที่ใช้วันนี้ ช่องว่าง = ไม่ได้ใช้</div>
   <div id="quick">${quick.map(i=>`<div class="qrow" data-item="${esc(i.name)}"><span>${esc(i.name)}</span><input class="num" type="number" inputmode="decimal" min="0" step="0.01" aria-label="${esc(i.name)}"><span class="u">${esc(i.base)}</span></div>`+(i.name==='กระป๋อง'||i.name==='ฝากระป๋อง'?`<div class="qrow wst" data-item="${esc(i.name)}" data-waste="1"><span>↳ ${esc(i.name)}เสีย</span><input class="num" type="number" inputmode="numeric" min="0" step="1" aria-label="${esc(i.name)}เสีย"><span class="u">${esc(i.base)}</span></div>`:'')).join('')}</div>
   <div class="hint wsth">จำนวน <b>เสีย</b> กรอกแยกในช่อง ↳ เสีย (ไม่ต้องรวมในช่องใช้) • ระบบตัดสต๊อกทั้งสองช่อง และบันทึกของเสียเป็น <b>ตัดเสีย</b></div>
   <h3>รายการอื่น</h3><div class="list" id="lines"></div><button type="button" class="add" id="add">+ เพิ่มรายการอื่น</button>
   <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div></section>`);
-  const fromOpts=()=>{$('#from').innerHTML=[LINE,...coldLocs(),storeLoc()].map(x=>`<option>${esc(x)}</option>`).join('');};
+  const fromOpts=()=>{$('#from').innerHTML=[LINE,...coldLocs(),storeLoc()].map(x=>`<option>${esc(x)}</option>`).join('');$('#from').value=storeLoc();};   /* default = คลัง (cans/lids/sauce are booked out of the warehouse; ไลน์ผลิต only after เบิกเข้าไลน์) */
   refreshLocs=fromOpts;fromOpts();
   const add=()=>{const d=addLine('#lines',`<div class="grid2 keep"><div class="field"><label>รายการ</label><select class="it">${itemOptions(otherItems().filter(i=>!quick.includes(i)),'เลือกรายการ')}</select></div>
     <div class="field"><label>จำนวน <span class="bu opt"></span></label><input class="qty num" type="number" inputmode="decimal" min="0" step="0.01"></div></div>`,'รายการที่');
