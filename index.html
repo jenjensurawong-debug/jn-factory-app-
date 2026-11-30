@@ -168,6 +168,14 @@ main>*,section.panel>*,.kpis>*{min-width:0}
 .mtck{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
 #mf{display:grid;gap:16px}
 .mtck input{width:22px;height:22px;min-height:22px;flex:none;margin:1px 0 0;padding:0;accent-color:var(--red)}
+/* CEO tab — row alignment fix (30/11/2569): number + unit stay on one line, right-aligned; location on its own line */
+.rows .r{display:flex;align-items:baseline;gap:10px}
+.rows .r>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.rows .r>span small{display:block;font-size:12px;line-height:1.3}
+.rows .r>b{flex:none;white-space:nowrap;text-align:right;margin-left:auto}
+.rows .r>em{flex:none;min-width:40px;text-align:right}
+.rows .r>em:empty{display:none}
+details .rows{margin-top:4px}
 </style>
 </head>
 <body>
@@ -186,9 +194,9 @@ main>*,section.panel>*,.kpis>*{min-width:0}
   <div class="btns"><button type="button" class="ghost" id="ovBack">แก้ไข</button><button type="button" class="primary" id="ovOk">ยืนยันบันทึก</button></div>
 </div></div>
 <div class="overlay" id="ovS" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ovST">
-  <h3 id="ovST">⚠ สต๊อกไม่พอ</h3><div class="hint">ระบบนับสต๊อกแล้วพบว่าของต่อไปนี้ไม่พอ ถ้าของมาถึงแล้ว ให้ลง <b>รับเข้า</b> ก่อน แล้วค่อยกลับมาลงงานนี้ค่ะ</div><div class="list" id="ovSList"></div>
+  <h3 id="ovST">⚠ สต๊อกไม่พอ</h3><div class="hint" id="ovSHint">ระบบนับสต๊อกแล้วพบว่าของต่อไปนี้ไม่พอ ถ้าของมาถึงแล้ว ให้ลง <b>รับเข้า</b> ก่อน แล้วค่อยกลับมาลงงานนี้ค่ะ</div><div class="list" id="ovSList"></div>
   <div class="field" id="ovSWhy" hidden><label for="ovSReason">เหตุผลที่จ่ายออกทั้งที่สต๊อกไม่พอ <span class="opt">(จำเป็น)</span></label><input id="ovSReason" maxlength="200" placeholder="เช่น ของอยู่ที่หน้างานแต่ยังไม่ได้ลงกล่อง"></div>
-  <div class="hint">ถ้ากด บันทึกต่อ ระบบจะติดป้าย [สต๊อกไม่พอ] ไว้ในรายการให้ออฟฟิศตรวจสอบ</div>
+  <div class="hint" id="ovSNote">ถ้ากด บันทึกต่อ ระบบจะติดป้าย [สต๊อกไม่พอ] ไว้ในรายการให้ออฟฟิศตรวจสอบ</div>
   <div class="btns"><button type="button" class="ghost" id="ovSRecv">ไปลงรับเข้า</button><button type="button" class="primary" id="ovSGo">บันทึกต่อ</button></div>
 </div></div>
 <div class="overlay" id="ovE" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ovET">
@@ -365,7 +373,7 @@ const TILES=[
   ['label','ติดฉลาก','ติดฉลากดี บุบ ฉลากเสีย'],
   ['box','ลงกล่อง','กล่องดีตามขนาด'],
   ['repack','แกะกล่อง / แพ็คใหม่','แกะกล่อง 100 แพ็คเป็น 20/40/50'],
-  ['dispatch','จ่ายออก','ส่งของ ช่องทางขาย ลูกค้า'],
+  ['dispatch','จ่ายออก','ส่งของ ช่องทางขาย • รับคืนจากรถเงินสด'],
   ['count','ตรวจนับสต๊อก','ยอดนับจริง ห้องเย็น/คลัง'],
   ['labor','ค่าแรง / OT','ยอดรวมค่าแรงและ OT รายวัน','lab'],
   ['maint','ซ่อมบำรุงเครื่องจักร','บันทึกงานซ่อม แผน PM เวลาหยุดเครื่อง','mt']
@@ -728,6 +736,8 @@ function fRepack(){
 
 /* ---------- จ่ายออก ---------- */
 const obxHtml=()=>{const L=M().items.filter(i=>i.cat==='บรรจุภัณฑ์ออนไลน์'||i.name==='ถุงแพ็ค 10'||(i.cat==='วัสดุสิ้นเปลือง'&&/^(เทปใส|บับเบิ้ล)/.test(i.name))).concat(M().items.filter(i=>i.cat==='บรรจุภัณฑ์'&&/^กล่อง \d+$/.test(i.name)).sort((a,b)=>parseInt(a.name.slice(6))-parseInt(b.name.slice(6))));return L.length?`<section class="panel" id="obox" hidden><h3>กล่อง เทป บับเบิ้ล ที่ใช้แพ็ก (ออนไลน์)</h3><div class="hint">กรอกเฉพาะที่ใช้ ระบบตัดสต๊อก<b>กล่อง เทป บับเบิ้ล</b>ให้อัตโนมัติ (เทป/บับเบิ้ล นับเป็น <b>ม้วน</b>) • กล่อง 20–100 ตรงนี้ = กล่องเปล่าใช้แพ็ก <b>ไม่ตัดสต๊อกปลากระป๋อง</b></div><div class="szgrid">${L.map(i=>`<label class="szc"><span>${esc(i.name)}${/^(เทปใส|บับเบิ้ล)/.test(i.name)?' ('+esc(i.base)+')':''}</span><input class="obx num" data-item="${esc(i.name)}" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>`).join('')}</div></section>`:'<div id="obox" hidden></div>';};
+const dmodeSeg=m=>`<div class="field"><span class="lbl">ประเภทงาน</span>${seg('dmode',[['out','จ่ายออก'],['ret','รับคืนจากรถเงินสด']],m)}</div>`;
+const dmodeHook=()=>$('[data-seg="dmode"]').addEventListener('segchange',e=>{if(e.detail==='ret')fVanReturn();else fDispatch();});
 function fDispatch(){
   shell('dispatch',`<section class="panel"><div class="grid2"><div class="field"><label for="ch">ช่องทาง</label><select id="ch"><option value="">เลือกช่องทาง</option>${M().channels.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
   <div class="field"><label for="tp">ประเภทการเคลื่อนย้าย</label><select id="tp"><option value="">เลือกประเภท</option>${M().moveTypes.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div></div>
@@ -736,7 +746,8 @@ function fDispatch(){
   <div class="field" id="cashF" hidden><label for="cash">เงินรับหน้าร้าน (บาท)</label><input id="cash" class="num" type="number" inputmode="decimal" min="0"></div>
   <div class="hint">Cash van = โอนขึ้นรถ ไม่ใช่ยอดขาย</div></section>
   <section class="panel"><h3>สินค้าที่จ่ายออก</h3><div class="list" id="lines"></div><button type="button" class="add" id="add">+ เพิ่มสินค้า</button>
-  <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div></section>${obxHtml()}`);
+  <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div></section>${obxHtml()}`,dmodeSeg('out'));
+  dmodeHook();
   $('#ch').onchange=()=>{$('#obox').hidden=!/ออนไลน์|online/i.test(val(null,'#ch'));};
   $('#tp').onchange=()=>$('#cashF').hidden=!/หน้าร้าน/.test(val(null,'#tp'));
   const add=()=>addLine('#lines',`<div class="field"><label>สินค้า (SKU)</label><select class="sku">${skuOptions(true)}</select></div>
@@ -756,6 +767,35 @@ function fDispatch(){
       if(!k)errs.push(`สินค้าที่ ${i+1}: กรอกจำนวนอย่างน้อย 1 ขนาด`);});
     const packBoxes=[];if(!$('#obox').hidden)$$('.obx').forEach(x=>{const q=n(x.value.trim());if(q>0){packBoxes.push({item:x.dataset.item,qty:q});sum.push([x.dataset.item,'ใช้แพ็กออนไลน์',fmt(q)+' '+((itemBy(x.dataset.item)||{}).base||'ใบ')]);}});
     return {errs,sum,head:ch+' • '+tp+(val(null,'#cust')?' • '+val(null,'#cust'):''),payload:{channel:ch,type:tp,ref:val(null,'#ref'),customer:val(null,'#cust'),cash:val(null,'#cash'),note:val(null,'#note'),lines,packBoxes,openBoxes}};};
+}
+
+/* ---------- รับคืนจากรถเงินสด (อยู่ในหน้า จ่ายออก: สวิตช์ "ประเภทงาน") ----------
+   Leftover stock coming back from a Cash van. The server writes NEGATIVE จ่ายออก rows (+ ย้ายเข้า rows for OEM bottles),
+   so stock comes back and the Cash van total nets down. Shows in history as "คืนจากรถ", editable / voidable like any จ่ายออก row. */
+function fVanReturn(){
+  const isBottle=x=>((M().skus.find(s=>s.name===x)||{}).unit==='ขวด');
+  shell('dispatch',`<section class="panel"><div class="field"><label for="van">รถ / เซลล์ที่กลับมา</label><input id="van" list="vanList" autocomplete="off" maxlength="60" placeholder="เลือก หรือพิมพ์ชื่อรถ"><datalist id="vanList"></datalist></div>
+  <div class="hint">ของเหลือที่รถเงินสดเอากลับมา ระบบ<b>เพิ่มสต๊อกกลับ</b>และหักออกจากยอดที่ขึ้นรถ (ไม่ใช่ยอดขาย) • วันที่ = วันที่รถจบทริป</div></section>
+  <section class="panel"><h3>สินค้าที่รับคืน</h3><div class="list" id="lines"></div><button type="button" class="add" id="add">+ เพิ่มสินค้า</button>
+  <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div></section>`,dmodeSeg('ret'));
+  dmodeHook();
+  $('.head h2').textContent='รับคืนจากรถเงินสด';
+  $('#f').onsubmit=e=>{e.preventDefault();review('vanReturn');};
+  run('getVanNames').then(L=>{const dl=$('#vanList');if(dl)dl.innerHTML=(L||[]).map(v=>`<option value="${esc(v)}">`).join('');}).catch(()=>{});
+  const add=()=>{const d=addLine('#lines',`<div class="field"><label>สินค้า (SKU)</label><select class="sku">${skuOptions(true)}</select></div>
+    <div class="field szf"><span class="lbl">จำนวนที่รับคืนแต่ละขนาด <span class="opt">(กรอกเฉพาะขนาดที่คืน)</span></span><div class="szgrid">${SIZES.filter(z=>!z[2]).map(z=>`<label class="szc"><span>${z[1]}</span><input class="bxz num" data-z="${z[0]}" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>`).join('')}<label class="szc"><span>กระป๋องหลวม (กป)</span><input class="spc num" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label></div>
+    <div class="hint">ลัง = กล่อง 100 • แพ็ค = 10 กระป๋อง ให้กรอกช่อง <b>กระป๋องหลวม</b> เป็นจำนวนกระป๋อง (เช่น 7 แพ็ค = 70)</div></div>
+    <div class="field btf" hidden><label>จำนวนที่รับคืน (ขวด)</label><input class="bx num" type="number" inputmode="numeric" min="0" step="1"></div>`,'สินค้าที่');
+    const sel=d.querySelector('.sku');sel.onchange=()=>{const b=isBottle(sel.value);d.querySelector('.szf').hidden=b;d.querySelector('.btf').hidden=!b;};return d;};
+  $('#add').onclick=add;add();
+  pending=()=>{const van=val(null,'#van'),lines=[],sum=[],errs=[];if(!van)errs.push('ใส่ชื่อรถ / เซลล์ที่กลับมา');
+    $$('#lines .item').forEach((d,i)=>{const s=val(d,'.sku');if(!s){errs.push(`สินค้าที่ ${i+1}: เลือกสินค้า`);return;}
+      const put=(size,q,label,unit)=>{if(q%1){errs.push(`สินค้าที่ ${i+1}: ${label} ต้องเป็นจำนวนเต็ม`);return;}lines.push({sku:s,size:String(size),boxes:q});sum.push([s,'รับคืน '+label,'+'+fmt(q)+' '+unit]);};
+      if(isBottle(s)){const b=n(val(d,'.bx'));if(!(b>0)){errs.push(`สินค้าที่ ${i+1}: กรอกจำนวนขวด`);return;}put(1,b,'ขวด','ขวด');return;}
+      let k=0;$$('.bxz',d).forEach(x=>{const b=n(x.value.trim());if(!(b>0))return;k++;put(x.dataset.z,b,'กล่อง '+x.dataset.z,'กล่อง');});
+      const sp=n(val(d,'.spc'));if(sp>0){k++;put(1,sp,'กระป๋องหลวม','กป');}
+      if(!k)errs.push(`สินค้าที่ ${i+1}: กรอกจำนวนที่รับคืนอย่างน้อย 1 ขนาด`);});
+    return {errs,sum,head:'รับคืนจากรถ • '+(van||'(ยังไม่ใส่ชื่อรถ)'),payload:{customer:van,note:val(null,'#note'),lines}};};
 }
 
 /* ---------- ตรวจนับ ---------- */
@@ -987,13 +1027,19 @@ function review(kind){
   $('#ov').hidden=false; $('#ovOk').disabled=false; $('#ovOk').focus();
 }
 $('#ovBack').onclick=()=>$('#ov').hidden=true;
+const S_HINT=$('#ovSHint').innerHTML, S_NOTE=$('#ovSNote').textContent;
 function doSubmit(force){
   $('#ovOk').disabled=true; $('#ovOk').textContent='กำลังบันทึก…'; $('#ovSGo').disabled=true;
   const pl=force?Object.assign({},current.payload,{force:true,reason:($('#ovSReason').value||'').trim()}):current.payload;
   run('submit',current.kind,pl).then(res=>{
     if(res&&res.warn){
       $('#ov').hidden=true;
-      $('#ovSList').innerHTML=res.short.map(x=>`<div class="sum-row"><div><b>${esc(x.item)}</b><small>มีในระบบ ${fmt(x.have)} • ต้องใช้ ${fmt(x.need)} ${esc(x.unit||'')}${x.who?' • ให้ '+esc(x.who)+' ลงกล่องก่อน':''}</small></div><b class="num">ขาด ${fmt(x.need-x.have)}</b></div>`).join('');
+      const van=!!res.van;
+      $('#ovST').textContent=van?'⚠ คืนเกินที่รถขึ้นไป':'⚠ สต๊อกไม่พอ';
+      $('#ovSHint').innerHTML=van?'ยอดที่รับคืนมากกว่าที่รถคันนี้ขึ้นไปใน 30 วันที่ผ่านมา ตรวจชื่อรถ ขนาด และจำนวนอีกครั้ง ถ้าถูกต้องแล้วกด <b>บันทึกต่อ</b> ได้เลย (ไม่บล็อก)':S_HINT;
+      $('#ovSNote').textContent=van?'ถ้ากด บันทึกต่อ ระบบจะติดป้าย [คืนเกินที่ขึ้นรถ] ไว้ในรายการให้ออฟฟิศตรวจสอบ':S_NOTE;
+      $('#ovSRecv').hidden=van;
+      $('#ovSList').innerHTML=van?res.short.map(x=>`<div class="sum-row"><div><b>${esc(x.item)}</b><small>${x.none?'ไม่พบการขึ้นรถของ “'+esc(x.loc)+'” ใน 30 วัน • ตรวจชื่อรถ • คืน '+fmt(x.need)+' '+esc(x.unit||''):'รถขึ้นสุทธิ 30 วัน '+fmt(x.have)+' • คืน '+fmt(x.need)+' '+esc(x.unit||'')}</small></div><b class="num">${x.none?'?':'เกิน '+fmt(x.need-x.have)}</b></div>`).join(''):res.short.map(x=>`<div class="sum-row"><div><b>${esc(x.item)}</b><small>มีในระบบ ${fmt(x.have)} • ต้องใช้ ${fmt(x.need)} ${esc(x.unit||'')}${x.who?' • ให้ '+esc(x.who)+' ลงกล่องก่อน':''}</small></div><b class="num">ขาด ${fmt(x.need-x.have)}</b></div>`).join('');
       $('#ovSWhy').hidden=!res.needReason; $('#ovSReason').value=''; $('#ovSGo').disabled=!!res.needReason; $('#ovS').hidden=false; return;
     }
     $('#ov').hidden=true; $('#ovS').hidden=true; B.recent=res.recent||B.recent; toast('บันทึกแล้ว ✓'); home();
