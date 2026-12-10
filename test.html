@@ -151,6 +151,17 @@ details summary{cursor:pointer;color:var(--slate);font-weight:600;font-size:14px
 .stkinfo{margin:12px 0;padding:10px 12px;border-radius:9px;background:var(--red-tint);display:grid;gap:2px;font-size:13.5px}
 .stkinfo b{color:var(--red)}
 .stkh{margin:14px 0 4px;font-size:15px}
+/* morning stock card (home) */
+.mstk h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0}
+.mstk .ms-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.mstk .ms-r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mstk .ms-bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.mstk .ms-bar i{display:block;height:100%;border-radius:4px;background:var(--ok)}
+.mstk .ms-r.lo .ms-bar i{background:var(--red)}.mstk .ms-r.wa .ms-bar i{background:var(--warn)}
+.mstk .ms-r small{display:block;font-size:12px;color:var(--muted)}
+.mstk .ms-r.lo small.d{color:var(--red);font-weight:600}.mstk .ms-r.wa small.d{color:var(--warn);font-weight:600}
+.mstk .ms-sub{margin:4px 0 0;font-size:14px;font-weight:700}
+.mstk .ms-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 [data-seg="stab"]{display:grid;grid-template-columns:1fr 1fr}
 .tbl{overflow-x:auto}
 .tbl table{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -460,12 +471,41 @@ function home(){
   $('#view').innerHTML=`<div class="hello"><h2>สวัสดีค่ะ คุณ${esc(B.user.name)}</h2><p>${d.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} • โรงงาน ${esc(factory)}</p></div>
   ${B.isCeo?'<button type="button" class="tile ceo" id="ceoBtn"><b>ภาพรวม CEO</b><span>ต้นทุน/ลัง สต๊อกปลา ค่าแรง ยอดผลิต</span></button>':''}<div class="tiles">${TILES.filter(t=>(t[0]!=='labor'||B.isLabor)&&(t[0]!=='maint'||mtCan())&&(t[0]!=='qc'||qcCan())).map(t=>`<button type="button" class="tile ${t[3]||''}" data-go="${t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}</div>
   ${B.isAdmin?`<div class="admin"><a href="${esc(B.mainUrl)}" target="_blank" rel="noopener">เปิดไฟล์หลัก (ราคา ค่าแรง ต้นทุน)</a><button type="button" id="syncBtn">ซิงก์ข้อมูลเข้าไฟล์หลักตอนนี้</button></div>`:''}
+  <section class="panel mstk" id="mstk" hidden></section>
   <section class="panel"><div class="rhead"><h3>บันทึกของฉันวันนี้</h3><button type="button" class="linkbtn" id="histBtn">ดูย้อนหลัง 7 วัน →</button></div><div class="list" id="recent"></div></section>`;
   $('#histBtn').onclick=fHist;
   $$('[data-go]').forEach(b=>b.onclick=()=>openForm(b.dataset.go));
   if(B.isCeo) $('#ceoBtn').onclick=fDash;
   if(B.isAdmin) $('#syncBtn').onclick=()=>{$('#syncBtn').disabled=true;run('syncNow').then(c=>toast('ซิงก์แล้ว '+c+' แถว')).catch(e=>toast(e.message||e,true)).finally(()=>$('#syncBtn').disabled=false);};
-  renderRecent(); window.scrollTo(0,0);
+  renderRecent(); morningStock(); window.scrollTo(0,0);
+}
+/* ---------- สต๊อกเช้านี้ (home card: ingredients with days left from the last production day's use + ready-to-sell cans) ---------- */
+let msData=null, msAt=0, msFac='';
+function msHidden(){try{return localStorage.getItem('msHide')===B.today+'|'+factory;}catch(e){return false;}}
+function morningStock(){
+  const el=$('#mstk'); if(!el||msHidden())return;
+  const f=factory==='สุภาภรณ์'?'สุภาภรณ์':'J&N';
+  if(msData&&msFac===f&&Date.now()-msAt<10*60e3){renderMorningStock();return;}
+  run('getStock',f).then(d=>{msData=d;msAt=Date.now();msFac=f;renderMorningStock();}).catch(()=>{});
+}
+function renderMorningStock(){
+  const el=$('#mstk'), d=msData; if(!el||!d)return;
+  const tp={}; M().locations.forEach(l=>{tp[l.name]=l.type;});
+  const ing=d.items.filter(x=>x.cat==='วัตถุดิบ'&&x.loc!==LINE&&(tp[x.loc]||'คลัง')==='คลัง'&&(x.bal||x.use))
+    .map(x=>Object.assign({days:x.use>0?x.bal/x.use:Infinity},x)).sort((a,b)=>a.days-b.days||a.item.localeCompare(b.item,'th'));
+  const fg=d.fg.filter(x=>x.ready>0).sort((a,b)=>b.ready-a.ready);
+  if(!ing.length&&!fg.length){el.hidden=true;return;}
+  const cls=v=>v<4?'lo':v<=8?'wa':'';
+  const ud=d.useDate?new Date(d.useDate+'T00:00').toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short'}):'';
+  const low=ing.filter(x=>x.days<4).length;
+  el.hidden=false;
+  el.innerHTML=`<h3><span>สต๊อกเช้านี้ (${esc(d.fac)})</span>${low?`<span class="chip over">เหลือน้อย ${low}</span>`:''}</h3>
+  ${ing.length?`<p class="ms-sub">วัตถุดิบในคลัง</p><div>${ing.map(x=>`<div class="ms-r ${cls(x.days)}"><span>${esc(x.item)}<small class="d">${x.bal<=0?'หมด':isFinite(x.days)?'พอใช้ประมาณ '+fmt(x.days,1)+' วัน':'ไม่ได้ใช้วันล่าสุด'}</small></span><b>${fmt(x.bal,2)} ${esc(x.unit)}</b><span class="ms-bar"><i style="width:${isFinite(x.days)?Math.max(3,Math.min(100,x.days/14*100)):100}%"></i></span></div>`).join('')}</div>
+  <p class="hint">พอใช้กี่วัน = คงเหลือ ÷ ที่ใช้ผลิต${ud?'วัน'+esc(ud):'วันล่าสุด'} • แดง = ไม่ถึง 4 วัน • ส้ม = 4–8 วัน</p>`:''}
+  ${fg.length?`<p class="ms-sub">สินค้าพร้อมขาย (ลงกล่องแล้ว)</p><div>${fg.map(x=>`<div class="ms-r"><span>${esc(x.sku)}</span><b>${fmt(x.ready)} กป</b></div>`).join('')}</div>`:''}
+  <div class="ms-foot"><button type="button" class="linkbtn" id="msAll">ดูสต๊อกทั้งหมด →</button><button type="button" class="linkbtn" id="msHide">ซ่อนวันนี้</button></div>`;
+  $('#msAll').onclick=fStock;
+  $('#msHide').onclick=()=>{try{localStorage.setItem('msHide',B.today+'|'+factory);}catch(e){}el.hidden=true;};
 }
 function renderRecent(){
   const el=$('#recent'); if(!el)return;
