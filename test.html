@@ -492,7 +492,7 @@ function renderMorningStock(){
   const el=$('#mstk'), d=msData; if(!el||!d)return;
   const tp={}; M().locations.forEach(l=>{tp[l.name]=l.type;});
   const ing=d.items.filter(x=>x.cat==='วัตถุดิบ'&&x.loc!==LINE&&(tp[x.loc]||'คลัง')==='คลัง'&&(x.bal||x.use))
-    .map(x=>Object.assign({days:x.use>0?x.bal/x.use:Infinity},x)).sort((a,b)=>a.days-b.days||a.item.localeCompare(b.item,'th'));
+    .map(x=>Object.assign({days:!('useDate' in d)?Infinity:x.use>0?x.bal/x.use:Infinity},x)).sort((a,b)=>a.days-b.days||a.item.localeCompare(b.item,'th'));
   const fg=d.fg.filter(x=>x.ready>0).sort((a,b)=>b.ready-a.ready);
   if(!ing.length&&!fg.length){el.hidden=true;return;}
   const cls=v=>v<4?'lo':v<=8?'wa':'';
@@ -500,8 +500,8 @@ function renderMorningStock(){
   const low=ing.filter(x=>x.days<4).length;
   el.hidden=false;
   el.innerHTML=`<h3><span>สต๊อกเช้านี้ (${esc(d.fac)})</span>${low?`<span class="chip over">เหลือน้อย ${low}</span>`:''}</h3>
-  ${ing.length?`<p class="ms-sub">วัตถุดิบในคลัง</p><div>${ing.map(x=>`<div class="ms-r ${cls(x.days)}"><span>${esc(x.item)}<small class="d">${x.bal<=0?'หมด':isFinite(x.days)?'พอใช้ประมาณ '+fmt(x.days,1)+' วัน':'ไม่ได้ใช้วันล่าสุด'}</small></span><b>${fmt(x.bal,2)} ${esc(x.unit)}</b><span class="ms-bar"><i style="width:${isFinite(x.days)?Math.max(3,Math.min(100,x.days/14*100)):100}%"></i></span></div>`).join('')}</div>
-  <p class="hint">พอใช้กี่วัน = คงเหลือ ÷ ที่ใช้ผลิต${ud?'วัน'+esc(ud):'วันล่าสุด'} • แดง = ไม่ถึง 4 วัน • ส้ม = 4–8 วัน</p>`:''}
+  ${ing.length?`<p class="ms-sub">วัตถุดิบในคลัง</p><div>${ing.map(x=>`<div class="ms-r ${cls(x.days)}"><span>${esc(x.item)}<small class="d">${x.bal<=0?'หมด':isFinite(x.days)?'พอใช้ประมาณ '+fmt(x.days,1)+' วัน':('useDate' in d)?'ไม่ได้ใช้วันล่าสุด':''}</small></span><b>${fmt(x.bal,2)} ${esc(x.unit)}</b>${('useDate' in d)?`<span class="ms-bar"><i style="width:${isFinite(x.days)?Math.max(3,Math.min(100,x.days/14*100)):100}%"></i></span>`:''}</div>`).join('')}</div>
+  ${('useDate' in d)?'':'<p class="hint">ยังไม่มีข้อมูลการใช้ต่อวัน (รออัปเดตระบบหลังบ้าน)</p>'}<p class="hint"${('useDate' in d)?'':' hidden'}>พอใช้กี่วัน = คงเหลือ ÷ ที่ใช้ผลิต${ud?'วัน'+esc(ud):'วันล่าสุด'} • แดง = ไม่ถึง 4 วัน • ส้ม = 4–8 วัน</p>`:''}
   ${fg.length?`<p class="ms-sub">สินค้าพร้อมขาย (ลงกล่องแล้ว)</p><div>${fg.map(x=>`<div class="ms-r"><span>${esc(x.sku)}</span><b>${fmt(x.ready)} กป</b></div>`).join('')}</div>`:''}
   <div class="ms-foot"><button type="button" class="linkbtn" id="msAll">ดูสต๊อกทั้งหมด →</button><button type="button" class="linkbtn" id="msHide">ซ่อนวันนี้</button></div>`;
   $('#msAll').onclick=fStock;
