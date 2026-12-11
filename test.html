@@ -297,7 +297,10 @@ const otherItems=()=>M().items.filter(i=>i.cat!=='ปลา');
 const itemBy=n=>M().items.find(i=>i.name===n);
 const locs=t=>M().locations.filter(l=>l.factory===factory&&(!t||l.type===t));
 const storeLoc=()=>(locs('คลัง')[0]||{name:'คลังวัตถุดิบ '+factory}).name;
-const coldLocs=()=>locs('ห้องเย็น').map(l=>l.name);
+/* J&N retired its cold room on 30/11/2569: fish go straight to ไลน์ผลิต, so J&N forms no longer offer ห้องเย็น. */
+const NO_COLD=['J&N'];
+const hasCold=f=>!NO_COLD.includes(f||factory);
+const coldLocs=()=>hasCold()?locs('ห้องเย็น').map(l=>l.name):[];
 function itemOptions(list,blank){
   const cats=[...new Set(list.map(i=>i.cat))];
   return (blank?`<option value="">${blank}</option>`:'')+cats.map(c=>`<optgroup label="${esc(c)}">`+list.filter(i=>i.cat===c).map(i=>`<option>${esc(i.name)}</option>`).join('')+'</optgroup>').join('');
@@ -418,6 +421,8 @@ function renderStock(){
   const d=stkData, tp={}; M().locations.forEach(l=>{tp[l.name]=l.type;});
   const typeOf=l=>l===LINE?'ไลน์ผลิต':(tp[l]||'คลัง');
   const low=d.items.filter(x=>x.min!=null&&x.bal<=x.min&&typeOf(x.loc)!=='ไลน์ผลิต');
+  const showCold=hasCold(stkFac)||d.items.some(x=>typeOf(x.loc)==='ห้องเย็น'&&x.bal!==0);   /* J&N: tab only comes back if fish is still booked to the old cold room */
+  if(!showCold&&stkTab==='ห้องเย็น')stkTab='คลัง';
   const info={
     'คลัง':['คลังวัตถุดิบ','ของที่เก็บอยู่ในคลัง — ใช้ยอดนี้ตอนสั่งซื้อของ'],
     'ห้องเย็น':['ห้องเย็น / ถังดอง','ปลาที่เก็บอยู่ในห้องเย็นและถังดอง (กก.)'],
@@ -442,7 +447,7 @@ function renderStock(){
     else body=list.length?group(list):'<p class="hint">'+(stkTab==='ไลน์ผลิต'?'ตอนนี้ไม่มีของที่เบิกเข้าไลน์ไว้':'ยังไม่มียอด')+'</p>';
   }
   $('#stk').innerHTML=`${low.length?`<section class="panel stklow"><h3>ต้องสั่งเพิ่ม (${low.length})</h3><div class="rows">${low.map(x=>`<div class="r stkr bad"><span>${esc(x.item)}<small class="stkb">${esc(x.loc)}</small></span><b class="num">${fmt(x.bal,x.unit==='กก.'?2:0)} ${esc(x.unit)}</b></div>`).join('')}</div><p class="hint">ยอดต่ำกว่าหรือเท่าจุดสั่งซื้อ</p></section>`:''}
-  <section class="panel">${seg('stab',[['คลัง','คลัง'],['ห้องเย็น','ห้องเย็น/ถังดอง'],['ไลน์ผลิต','ไลน์ผลิต'],['สำเร็จรูป','สินค้า']],stkTab)}
+  <section class="panel">${seg('stab',[['คลัง','คลัง'],...(showCold?[['ห้องเย็น','ห้องเย็น/ถังดอง']]:[]),['ไลน์ผลิต','ไลน์ผลิต'],['สำเร็จรูป','สินค้า']],stkTab)}
   <div class="stkinfo"><b>${info[stkTab][0]}</b><span>${info[stkTab][1]}</span></div>${body}</section>
   <p class="hint" style="text-align:center">ข้อมูล ณ ${esc(d.asOf)} น. • ยอดอัปเดตทุก 5 นาที <button type="button" class="linkbtn" id="sref">รีเฟรช</button></p>`;
   $('[data-seg="stab"]').addEventListener('segchange',e=>{stkTab=e.detail;renderStock();window.scrollTo(0,0);});
@@ -466,10 +471,11 @@ const TILES=[
   ['maint','ซ่อมบำรุงเครื่องจักร','บันทึกงานซ่อม แผน PM เวลาหยุดเครื่อง','mt'],
   ['qc','ตรวจสอบคุณภาพ QC','บันทึกการตรวจ ทวนสอบ ล็อต HOLD','mt']
 ];
+const NOCOLD_TXT={stock:'คลัง ไลน์ผลิต สินค้าสำเร็จรูป • ดูยอดเพื่อสั่งของ',move:'ย้ายจากคลัง ↔ ไลน์ผลิต',count:'ยอดนับจริง คลัง / ปลาค้างไลน์'};
 function home(){
   const d=new Date(B.today+'T00:00');
   $('#view').innerHTML=`<div class="hello"><h2>สวัสดีค่ะ คุณ${esc(B.user.name)}</h2><p>${d.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} • โรงงาน ${esc(factory)}</p></div>
-  ${B.isCeo?'<button type="button" class="tile ceo" id="ceoBtn"><b>ภาพรวม CEO</b><span>ต้นทุน/ลัง สต๊อกปลา ค่าแรง ยอดผลิต</span></button>':''}<div class="tiles">${TILES.filter(t=>(t[0]!=='labor'||B.isLabor)&&(t[0]!=='maint'||mtCan())&&(t[0]!=='qc'||qcCan())).map(t=>`<button type="button" class="tile ${t[3]||''}" data-go="${t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}</div>
+  ${B.isCeo?'<button type="button" class="tile ceo" id="ceoBtn"><b>ภาพรวม CEO</b><span>ต้นทุน/ลัง สต๊อกปลา ค่าแรง ยอดผลิต</span></button>':''}<div class="tiles">${TILES.map(t=>!hasCold()&&NOCOLD_TXT[t[0]]?[t[0],t[1],NOCOLD_TXT[t[0]],t[3]]:t).filter(t=>(t[0]!=='labor'||B.isLabor)&&(t[0]!=='maint'||mtCan())&&(t[0]!=='qc'||qcCan())).map(t=>`<button type="button" class="tile ${t[3]||''}" data-go="${t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}</div>
   ${B.isAdmin?`<div class="admin"><a href="${esc(B.mainUrl)}" target="_blank" rel="noopener">เปิดไฟล์หลัก (ราคา ค่าแรง ต้นทุน)</a><button type="button" id="syncBtn">ซิงก์ข้อมูลเข้าไฟล์หลักตอนนี้</button></div>`:''}
   <section class="panel mstk" id="mstk" hidden></section>
   <section class="panel"><div class="rhead"><h3>บันทึกของฉันวันนี้</h3><button type="button" class="linkbtn" id="histBtn">ดูย้อนหลัง 7 วัน →</button></div><div class="list" id="recent"></div></section>`;
@@ -635,7 +641,7 @@ function fReceive(){
     else h.textContent='';
   };
   const setSup=()=>{const fish=mode()==='fish';$('#sup').innerHTML='<option value="">เลือกผู้ขาย</option>'+M().suppliers.filter(s=>fish?s.cat==='ปลา':s.cat!=='ปลา').map(s=>`<option>${esc(s.name)}</option>`).join('');};
-  const destFish=()=>seg('dest',[...coldLocs(),[LINE,'เข้าไลน์ผลิตตรง']],coldLocs()[0]);
+  const destFish=()=>seg('dest',[...coldLocs(),[LINE,'เข้าไลน์ผลิตตรง']],coldLocs()[0]||LINE);
   const destMat=()=>seg('dest',[storeLoc(),[LINE,'เข้าไลน์ผลิตตรง']],storeLoc());
   const add=()=>{
     if(mode()==='fish'){
@@ -706,18 +712,19 @@ function fReceive(){
 
 /* ---------- เบิกเข้าไลน์ / คืน ---------- */
 function fMove(){
-  shell('move',`<section class="panel"><div class="field"><span class="lbl">ทิศทาง</span>${seg('dir',[['toLine','เบิกเข้าไลน์ผลิต'],['back','คืนจากไลน์ เข้าห้องเย็น/คลัง']],'toLine')}</div>
+  shell('move',`<section class="panel"><div class="field"><span class="lbl">ทิศทาง</span>${seg('dir',[['toLine','เบิกเข้าไลน์ผลิต'],['back',hasCold()?'คืนจากไลน์ เข้าห้องเย็น/คลัง':'คืนจากไลน์ เข้าคลัง']],'toLine')}</div>
   <div class="hint" id="dirHint"></div></section>
   <section class="panel"><h3>รายการ</h3><div class="list" id="lines"></div><button type="button" class="add" id="add">+ เพิ่มรายการ</button>
   <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div></section>`);
   const storeOpts=it=>{const l=it&&it.cat==='ปลา'?coldLocs():[storeLoc()];return l.map(x=>`<option>${esc(x)}</option>`).join('');};
-  const hint=()=>{$('#dirHint').textContent=segVal(null,'dir')==='back'?'ของเหลือบนไลน์ที่ส่งกลับเข้าห้องเย็น/คลัง':'ของที่นำออกจากห้องเย็น/คลัง ไปใช้บนไลน์ผลิต';$$('#lines .slbl').forEach(s=>s.textContent=segVal(null,'dir')==='back'?'คืนเข้า':'เบิกจาก');};
-  const add=()=>{const d=addLine('#lines',`<div class="field"><label>รายการ</label><select class="it">${itemOptions(M().items,'เลือกรายการ')}</select></div>
+  const cw=hasCold()?'ห้องเย็น/คลัง':'คลัง';
+  const hint=()=>{$('#dirHint').textContent=segVal(null,'dir')==='back'?'ของเหลือบนไลน์ที่ส่งกลับเข้า'+cw+(hasCold()?'':' • ปลาที่เหลือให้อยู่ที่ไลน์ผลิต ไม่ต้องคืน'):'ของที่นำออกจาก'+cw+' ไปใช้บนไลน์ผลิต';$$('#lines .slbl').forEach(s=>s.textContent=segVal(null,'dir')==='back'?'คืนเข้า':'เบิกจาก');};
+  const add=()=>{const d=addLine('#lines',`<div class="field"><label>รายการ</label><select class="it">${itemOptions(hasCold()?M().items:otherItems(),'เลือกรายการ')}</select></div>
     <div class="grid2 keep"><div class="field"><label class="slbl">เบิกจาก</label><select class="st">${storeOpts(null)}</select></div>
     <div class="field"><label>จำนวน <span class="bu opt"></span></label><input class="qty num" type="number" inputmode="decimal" min="0" step="0.01"></div></div>
     <div class="field crf" hidden><label>จำนวนกระบะ <span class="opt">(ถ้ามี)</span></label><input class="crates num" type="number" inputmode="numeric" min="0"></div>`,'รายการที่');
     d.querySelector('.it').onchange=()=>{const it=itemBy(val(d,'.it'));d.querySelector('.st').innerHTML=storeOpts(it);d.querySelector('.bu').textContent=it?'('+it.base+')':'';d.querySelector('.crf').hidden=!it||it.cat!=='ปลา';};hint();};
-  refreshLocs=()=>$$('#lines .item').forEach(d=>{d.querySelector('.st').innerHTML=storeOpts(itemBy(val(d,'.it')));});
+  refreshLocs=()=>$$('#lines .item').forEach(d=>{const sel=d.querySelector('.it'),v=sel.value;sel.innerHTML=itemOptions(hasCold()?M().items:otherItems(),'เลือกรายการ');sel.value=v;if(sel.value!==v)sel.onchange();d.querySelector('.st').innerHTML=storeOpts(itemBy(val(d,'.it')));});
   $('[data-seg="dir"]').addEventListener('segchange',hint);$('#add').onclick=add;add();hint();
   pending=()=>{const dir=segVal(null,'dir'),lines=[],sum=[],errs=[];
     $$('#lines .item').forEach((d,i)=>{const it=itemBy(val(d,'.it')),q=n(val(d,'.qty')),st=val(d,'.st');
@@ -937,12 +944,13 @@ function fCount(){
   shell('count',`<section class="panel"><div class="field"><label>รอบการนับ</label>${seg('ctype',[['วัน','ประจำวัน'],['สัปดาห์','ประจำสัปดาห์'],['เดือน','ประจำเดือน']],'วัน')}</div>
   <div class="field"><label for="loc">สถานที่นับ</label><select id="loc"></select></div>
   <div class="field"><label for="q">ค้นหารายการ</label><input id="q" placeholder="พิมพ์ชื่อ เช่น แชลั้น กล่อง ฉลาก"></div>
-  <div class="hint">ห้องเย็น = นับปลา • คลังวัตถุดิบ = ส่วนผสม ฉลาก กล่อง OEM ฯลฯ • แตะหัวข้อเพื่อเปิด/ปิด • กรอกเฉพาะที่นับ • 0 = นับแล้วไม่มีของ • ช่องว่าง = ไม่ได้นับ</div></section>
+  <div class="hint">${hasCold()?'ห้องเย็น':LINE} = นับปลา • คลังวัตถุดิบ = ส่วนผสม ฉลาก กล่อง OEM ฯลฯ • แตะหัวข้อเพื่อเปิด/ปิด • กรอกเฉพาะที่นับ • 0 = นับแล้วไม่มีของ • ช่องว่าง = ไม่ได้นับ</div></section>
   <section class="panel"><h3 id="cTitle">รายการ</h3><div id="rows"></div>
   <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div></section>`);
   const ctype=()=>{const b=$('[data-seg="ctype"] button[aria-pressed="true"]');return b?b.dataset.v:'วัน';};
   const setType=v=>$$('[data-seg="ctype"] button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
-  const locOpts=()=>{$('#loc').innerHTML=M().locations.filter(l=>l.factory===factory&&l.type!=='ไลน์ผลิต').map(l=>`<option data-type="${esc(l.type)}">${esc(l.name)}</option>`).join('');rows();};
+  const locOpts=()=>{$('#loc').innerHTML=M().locations.filter(l=>l.factory===factory&&l.type!=='ไลน์ผลิต'&&(hasCold()||l.type!=='ห้องเย็น')).map(l=>`<option data-type="${esc(l.type)}">${esc(l.name)}</option>`).join('')
+    +(hasCold()?'':`<option data-type="ห้องเย็น" value="${LINE}">${LINE} (นับปลาค้างไลน์)</option>`);rows();};   /* no cold room: fish are counted where they are, on ไลน์ผลิต */
   const tally=()=>$$('#rows details.cg').forEach(d=>{const ins=$$('.cq',d);d.querySelector('.cnt').textContent=ins.filter(x=>x.value.trim()!=='').length+'/'+ins.length;});
   const rows=()=>{const o=$('#loc').selectedOptions[0];const cold=o&&o.dataset.type==='ห้องเย็น';setType(cold?'วัน':'สัปดาห์');
     const list=cold?fishItems():otherItems();const groups=CGROUPS.map(g=>[g[0],[]]);
