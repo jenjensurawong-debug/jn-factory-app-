@@ -271,7 +271,10 @@ const otherItems=()=>M().items.filter(i=>i.cat!=='ปลา');
 const itemBy=n=>M().items.find(i=>i.name===n);
 const locs=t=>M().locations.filter(l=>l.factory===factory&&(!t||l.type===t));
 const storeLoc=()=>(locs('คลัง')[0]||{name:'คลังวัตถุดิบ '+factory}).name;
-const coldLocs=()=>locs('ห้องเย็น').map(l=>l.name);
+/* J&N retired its cold room on 30/11/2569: fish go straight to ไลน์ผลิต, so J&N forms no longer offer ห้องเย็น. */
+const NO_COLD=['J&N'];
+const hasCold=f=>!NO_COLD.includes(f||factory);
+const coldLocs=()=>hasCold()?locs('ห้องเย็น').map(l=>l.name):[];
 function itemOptions(list,blank){
   const cats=[...new Set(list.map(i=>i.cat))];
   return (blank?`<option value="">${blank}</option>`:'')+cats.map(c=>`<optgroup label="${esc(c)}">`+list.filter(i=>i.cat===c).map(i=>`<option>${esc(i.name)}</option>`).join('')+'</optgroup>').join('');
@@ -392,6 +395,8 @@ function renderStock(){
   const d=stkData, tp={}; M().locations.forEach(l=>{tp[l.name]=l.type;});
   const typeOf=l=>l===LINE?'ไลน์ผลิต':(tp[l]||'คลัง');
   const low=d.items.filter(x=>x.min!=null&&x.bal<=x.min&&typeOf(x.loc)!=='ไลน์ผลิต');
+  const showCold=hasCold(stkFac)||d.items.some(x=>typeOf(x.loc)==='ห้องเย็น'&&x.bal!==0);   /* J&N: tab only comes back if fish is still booked to the old cold room */
+  if(!showCold&&stkTab==='ห้องเย็น')stkTab='คลัง';
   const info={
     'คลัง':['คลังวัตถุดิบ','ของที่เก็บอยู่ในคลัง — ใช้ยอดนี้ตอนสั่งซื้อของ'],
     'ห้องเย็น':['ห้องเย็น / ถังดอง','ปลาที่เก็บอยู่ในห้องเย็นและถังดอง (กก.)'],
@@ -416,7 +421,7 @@ function renderStock(){
     else body=list.length?group(list):'<p class="hint">'+(stkTab==='ไลน์ผลิต'?'ตอนนี้ไม่มีของที่เบิกเข้าไลน์ไว้':'ยังไม่มียอด')+'</p>';
   }
   $('#stk').innerHTML=`${low.length?`<section class="panel stklow"><h3>ต้องสั่งเพิ่ม (${low.length})</h3><div class="rows">${low.map(x=>`<div class="r stkr bad"><span>${esc(x.item)}<small class="stkb">${esc(x.loc)}</small></span><b class="num">${fmt(x.bal,x.unit==='กก.'?2:0)} ${esc(x.unit)}</b></div>`).join('')}</div><p class="hint">ยอดต่ำกว่าหรือเท่าจุดสั่งซื้อ</p></section>`:''}
-  <section class="panel">${seg('stab',[['คลัง','คลัง'],['ห้องเย็น','ห้องเย็น/ถังดอง'],['ไลน์ผลิต','ไลน์ผลิต'],['สำเร็จรูป','สินค้า']],stkTab)}
+  <section class="panel">${seg('stab',[['คลัง','คลัง'],...(showCold?[['ห้องเย็น','ห้องเย็น/ถังดอง']]:[]),['ไลน์ผลิต','ไลน์ผลิต'],['สำเร็จรูป','สินค้า']],stkTab)}
   <div class="stkinfo"><b>${info[stkTab][0]}</b><span>${info[stkTab][1]}</span></div>${body}</section>
   <p class="hint" style="text-align:center">ข้อมูล ณ ${esc(d.asOf)} น. • ยอดอัปเดตทุก 5 นาที <button type="button" class="linkbtn" id="sref">รีเฟรช</button></p>`;
   $('[data-seg="stab"]').addEventListener('segchange',e=>{stkTab=e.detail;renderStock();window.scrollTo(0,0);});
@@ -439,10 +444,13 @@ const TILES=[
   ['labor','ค่าแรง / OT','ยอดรวมค่าแรงและ OT รายวัน','lab'],
   ['maint','ซ่อมบำรุงเครื่องจักร','บันทึกงานซ่อม แผน PM เวลาหยุดเครื่อง','mt']
 ];
+const NOCOLD_TXT={stock:'คลัง ไลน์ผลิต สินค้าสำเร็จรูป • ดูยอดเพื่อสั่งของ',move:'ย้ายจากคลัง ↔ ไลน์ผลิต',count:'ยอดนับจริง คลัง / ปลาค้างไลน์'};
+const sauceOn=()=>!!(B&&B.autoSauce&&M().recipes&&M().recipes.length);
+const sauceItems=()=>sauceOn()?M().recipes.flatMap(r=>r.lines.map(l=>l.item)):[];
 function home(){
   const d=new Date(B.today+'T00:00');
   $('#view').innerHTML=`<div class="hello"><h2>สวัสดีค่ะ คุณ${esc(B.user.name)}</h2><p>${d.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} • โรงงาน ${esc(factory)}</p></div>
-  ${B.isCeo?'<button type="button" class="tile ceo" id="ceoBtn"><b>ภาพรวม CEO</b><span>ต้นทุน/ลัง สต๊อกปลา ค่าแรง ยอดผลิต</span></button>':''}<div class="tiles">${TILES.filter(t=>(t[0]!=='labor'||B.isLabor)&&(t[0]!=='maint'||mtCan())).map(t=>`<button type="button" class="tile ${t[3]||''}" data-go="${t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}</div>
+  ${B.isCeo?'<button type="button" class="tile ceo" id="ceoBtn"><b>ภาพรวม CEO</b><span>ต้นทุน/ลัง สต๊อกปลา ค่าแรง ยอดผลิต</span></button>':''}<div class="tiles">${TILES.map(t=>!hasCold()&&NOCOLD_TXT[t[0]]?[t[0],t[1],NOCOLD_TXT[t[0]],t[3]]:t).filter(t=>(t[0]!=='labor'||B.isLabor)&&(t[0]!=='maint'||mtCan())).map(t=>`<button type="button" class="tile ${t[3]||''}" data-go="${t[0]}"><b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}</div>
   ${B.isAdmin?`<div class="admin"><a href="${esc(B.mainUrl)}" target="_blank" rel="noopener">เปิดไฟล์หลัก (ราคา ค่าแรง ต้นทุน)</a><button type="button" id="syncBtn">ซิงก์ข้อมูลเข้าไฟล์หลักตอนนี้</button></div>`:''}
   <section class="panel"><div class="rhead"><h3>บันทึกของฉันวันนี้</h3><button type="button" class="linkbtn" id="histBtn">ดูย้อนหลัง 7 วัน →</button></div><div class="list" id="recent"></div></section>`;
   $('#histBtn').onclick=fHist;
@@ -579,7 +587,7 @@ function fReceive(){
     else h.textContent='';
   };
   const setSup=()=>{const fish=mode()==='fish';$('#sup').innerHTML='<option value="">เลือกผู้ขาย</option>'+M().suppliers.filter(s=>fish?s.cat==='ปลา':s.cat!=='ปลา').map(s=>`<option>${esc(s.name)}</option>`).join('');};
-  const destFish=()=>seg('dest',[...coldLocs(),[LINE,'เข้าไลน์ผลิตตรง']],coldLocs()[0]);
+  const destFish=()=>seg('dest',[...coldLocs(),[LINE,'เข้าไลน์ผลิตตรง']],coldLocs()[0]||LINE);
   const destMat=()=>seg('dest',[storeLoc(),[LINE,'เข้าไลน์ผลิตตรง']],storeLoc());
   const add=()=>{
     if(mode()==='fish'){
@@ -650,18 +658,19 @@ function fReceive(){
 
 /* ---------- เบิกเข้าไลน์ / คืน ---------- */
 function fMove(){
-  shell('move',`<section class="panel"><div class="field"><span class="lbl">ทิศทาง</span>${seg('dir',[['toLine','เบิกเข้าไลน์ผลิต'],['back','คืนจากไลน์ เข้าห้องเย็น/คลัง']],'toLine')}</div>
+  shell('move',`<section class="panel"><div class="field"><span class="lbl">ทิศทาง</span>${seg('dir',[['toLine','เบิกเข้าไลน์ผลิต'],['back',hasCold()?'คืนจากไลน์ เข้าห้องเย็น/คลัง':'คืนจากไลน์ เข้าคลัง']],'toLine')}</div>
   <div class="hint" id="dirHint"></div></section>
   <section class="panel"><h3>รายการ</h3><div class="list" id="lines"></div><button type="button" class="add" id="add">+ เพิ่มรายการ</button>
   <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div></section>`);
   const storeOpts=it=>{const l=it&&it.cat==='ปลา'?coldLocs():[storeLoc()];return l.map(x=>`<option>${esc(x)}</option>`).join('');};
-  const hint=()=>{$('#dirHint').textContent=segVal(null,'dir')==='back'?'ของเหลือบนไลน์ที่ส่งกลับเข้าห้องเย็น/คลัง':'ของที่นำออกจากห้องเย็น/คลัง ไปใช้บนไลน์ผลิต';$$('#lines .slbl').forEach(s=>s.textContent=segVal(null,'dir')==='back'?'คืนเข้า':'เบิกจาก');};
-  const add=()=>{const d=addLine('#lines',`<div class="field"><label>รายการ</label><select class="it">${itemOptions(M().items,'เลือกรายการ')}</select></div>
+  const cw=hasCold()?'ห้องเย็น/คลัง':'คลัง';
+  const hint=()=>{$('#dirHint').textContent=segVal(null,'dir')==='back'?'ของเหลือบนไลน์ที่ส่งกลับเข้า'+cw+(hasCold()?'':' • ปลาที่เหลือให้อยู่ที่ไลน์ผลิต ไม่ต้องคืน'):'ของที่นำออกจาก'+cw+' ไปใช้บนไลน์ผลิต';$$('#lines .slbl').forEach(s=>s.textContent=segVal(null,'dir')==='back'?'คืนเข้า':'เบิกจาก');};
+  const add=()=>{const d=addLine('#lines',`<div class="field"><label>รายการ</label><select class="it">${itemOptions(hasCold()?M().items:otherItems(),'เลือกรายการ')}</select></div>
     <div class="grid2 keep"><div class="field"><label class="slbl">เบิกจาก</label><select class="st">${storeOpts(null)}</select></div>
     <div class="field"><label>จำนวน <span class="bu opt"></span></label><input class="qty num" type="number" inputmode="decimal" min="0" step="0.01"></div></div>
     <div class="field crf" hidden><label>จำนวนกระบะ <span class="opt">(ถ้ามี)</span></label><input class="crates num" type="number" inputmode="numeric" min="0"></div>`,'รายการที่');
     d.querySelector('.it').onchange=()=>{const it=itemBy(val(d,'.it'));d.querySelector('.st').innerHTML=storeOpts(it);d.querySelector('.bu').textContent=it?'('+it.base+')':'';d.querySelector('.crf').hidden=!it||it.cat!=='ปลา';};hint();};
-  refreshLocs=()=>$$('#lines .item').forEach(d=>{d.querySelector('.st').innerHTML=storeOpts(itemBy(val(d,'.it')));});
+  refreshLocs=()=>$$('#lines .item').forEach(d=>{const sel=d.querySelector('.it'),v=sel.value;sel.innerHTML=itemOptions(hasCold()?M().items:otherItems(),'เลือกรายการ');sel.value=v;if(sel.value!==v)sel.onchange();d.querySelector('.st').innerHTML=storeOpts(itemBy(val(d,'.it')));});
   $('[data-seg="dir"]').addEventListener('segchange',hint);$('#add').onclick=add;add();hint();
   pending=()=>{const dir=segVal(null,'dir'),lines=[],sum=[],errs=[];
     $$('#lines .item').forEach((d,i)=>{const it=itemBy(val(d,'.it')),q=n(val(d,'.qty')),st=val(d,'.st');
@@ -675,9 +684,9 @@ function fUse(){
   const quick=M().items.filter(i=>i.cat==='วัตถุดิบ'||i.name==='กระป๋อง'||i.name==='ฝากระป๋อง'||/^เทปใส/.test(i.name));
   shell('use',`<section class="panel"><div class="field"><span class="lbl">ประเภท</span>${seg('type',[['ใช้ผลิต','ใช้ผลิตจริง'],['ตัดเสีย','ตัดเสีย / ทิ้ง']],'ใช้ผลิต')}</div>
   <div class="field"><label for="from">ตัดจาก</label><select id="from"></select><div class="hint">กระป๋อง ฝา ซอส: เลือก <b>คลังวัตถุดิบ</b> • เลือก ไลน์ผลิต เฉพาะของที่เบิกเข้าไลน์ไว้แล้ว</div></div>
-  <div class="warnbox">ปลา: บันทึกในหน้า <b>ผลิต</b> • ฉลากและกล่อง: ตัดอัตโนมัติจากหน้า <b>ติดฉลาก</b> และ <b>ลงกล่อง</b></div></section>
+  <div class="warnbox">ปลา: บันทึกในหน้า <b>ผลิต</b> • ฉลากและกล่อง: ตัดอัตโนมัติจากหน้า <b>ติดฉลาก</b> และ <b>ลงกล่อง</b>${B.autoCans?' • <b>กระป๋อง + ฝา</b>: ตัดอัตโนมัติจากหน้า <b>ผลิต</b> แล้ว ไม่ต้องกรอกที่นี่ (ยกเว้นตัดเสียของเสียจากผู้ขาย)':''}${sauceOn()?' • <b>วัตถุดิบซอส</b>: ตัดตามสูตรจากหน้า <b>ผลิต</b> แล้ว (ใช้หน้านี้เฉพาะตัดเสีย เช่น ซอสเสียทั้งหม้อ / ของเสียจากผู้ขาย)':''}</div></section>
   <section class="panel"><h3>วัตถุดิบซอส กระป๋อง ฝา เทปใส</h3><div class="hint">กรอกเฉพาะที่ใช้วันนี้ ช่องว่าง = ไม่ได้ใช้</div>
-  <div id="quick">${quick.map(i=>`<div class="qrow" data-item="${esc(i.name)}"><span>${esc(i.name)}</span><input class="num" type="number" inputmode="decimal" min="0" step="0.01" aria-label="${esc(i.name)}"><span class="u">${esc(i.base)}</span></div>`+(i.name==='กระป๋อง'||i.name==='ฝากระป๋อง'?`<div class="qrow wst" data-item="${esc(i.name)}" data-waste="1"><span>↳ ${esc(i.name)}เสีย</span><input class="num" type="number" inputmode="numeric" min="0" step="1" aria-label="${esc(i.name)}เสีย"><span class="u">${esc(i.base)}</span></div>`:'')).join('')}</div>
+  <div id="quick">${quick.map(i=>`<div class="qrow${i.name==='กระป๋อง'||i.name==='ฝากระป๋อง'?' cl':''}${sauceItems().includes(i.name)?' sc':''}" data-item="${esc(i.name)}"><span>${esc(i.name)}</span><input class="num" type="number" inputmode="decimal" min="0" step="0.01" aria-label="${esc(i.name)}"><span class="u">${esc(i.base)}</span></div>`+(i.name==='กระป๋อง'||i.name==='ฝากระป๋อง'?`<div class="qrow wst" data-item="${esc(i.name)}" data-waste="1"><span>↳ ${esc(i.name)}เสีย</span><input class="num" type="number" inputmode="numeric" min="0" step="1" aria-label="${esc(i.name)}เสีย"><span class="u">${esc(i.base)}</span></div>`:'')).join('')}</div>
   <div class="hint wsth">จำนวน <b>เสีย</b> กรอกแยกในช่อง ↳ เสีย (ไม่ต้องรวมในช่องใช้) • ระบบตัดสต๊อกทั้งสองช่อง และบันทึกของเสียเป็น <b>ตัดเสีย</b></div>
   <h3>รายการอื่น</h3><div class="list" id="lines"></div><button type="button" class="add" id="add">+ เพิ่มรายการอื่น</button>
   <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div></section>`);
@@ -687,11 +696,13 @@ function fUse(){
     <div class="field"><label>จำนวน <span class="bu opt"></span></label><input class="qty num" type="number" inputmode="decimal" min="0" step="0.01"></div></div>`,'รายการที่');
     d.querySelector('.it').onchange=()=>{const it=itemBy(val(d,'.it'));d.querySelector('.bu').textContent=it?'('+it.base+')':'';};};
   $('#add').onclick=add;
-  const wsw=()=>{const t=segVal(null,'type')==='ตัดเสีย';$$('#quick .wst').forEach(r=>r.hidden=t);$('.wsth').hidden=t;};
+  const wsw=()=>{const t=segVal(null,'type')==='ตัดเสีย';$$('#quick .wst').forEach(r=>r.hidden=t||!!B.autoCans);$('.wsth').hidden=t||!!B.autoCans;
+    if(B.autoCans)$$('#quick .cl').forEach(r=>r.hidden=!t);
+    if(sauceOn())$$('#quick .sc').forEach(r=>r.hidden=!t);};   /* autoSauce: sauce ingredients come from recipe x batches on the production form */   /* autoCans: cans/lids come from the production form; only supplier-defect ตัดเสีย stays here */
   $('[data-seg="type"]').addEventListener('segchange',wsw);wsw();
   pending=()=>{const from=val(null,'#from'),type=segVal(null,'type'),lines=[],sum=[],errs=[];
     $$('#quick .qrow').forEach(r=>{const w=!!r.dataset.waste&&type!=='ตัดเสีย',v=r.querySelector('input').value.trim(),q=n(v);
-      if(r.dataset.waste&&type==='ตัดเสีย')return;
+      if(r.hidden||(r.dataset.waste&&type==='ตัดเสีย'))return;
       if(w&&v!==''&&(!(q>=0)||q%1)){errs.push(r.dataset.item+'เสีย: ใส่จำนวนเต็ม');return;}
       if(q>0){const it=itemBy(r.dataset.item);lines.push(w?{item:it.name,qty:q,from,waste:true}:{item:it.name,qty:q,from});sum.push([it.name+(w?' • เสีย':''),w?'ตัดเสีย จาก '+from:'จาก '+from,fmt(q)+' '+it.base]);}});
     $$('#lines .item').forEach((d,i)=>{const it=itemBy(val(d,'.it')),q=n(val(d,'.qty'));if(!it&&!val(d,'.qty'))return;
@@ -705,7 +716,11 @@ function fProduce(){
   shell('produce',`<section class="panel"><div class="grid2"><div class="field"><label for="sku">สินค้า (SKU)</label><select id="sku">${skuOptions()}</select></div>
   <div class="field"><label for="lot">ล็อต <span class="opt">(ถ้ามี)</span></label><input id="lot"></div></div>
   <div class="grid2 keep"><div class="field"><label for="good">กระป๋องดี</label><input id="good" class="num" type="number" inputmode="numeric" min="0"></div>
-  <div class="field"><label for="bad">กระป๋องเสีย</label><input id="bad" class="num" type="number" inputmode="numeric" min="0"></div></div></section>
+  <div class="field"><label for="bad">กระป๋องเสีย</label><input id="bad" class="num" type="number" inputmode="numeric" min="0"></div></div>
+  ${B.autoCans?`<div class="grid2 keep"><div class="field"><label for="badL">ฝาเสีย <span class="opt">(ถ้ามี)</span></label><input id="badL" class="num" type="number" inputmode="numeric" min="0"></div><div></div></div>
+  <div class="hint">ระบบตัด <b>กระป๋อง + ฝา</b> ให้อัตโนมัติ: ใช้ = กระป๋องดี • ตัดเสีย = กระป๋องเสีย / ฝาเสีย • ไม่ต้องกรอกซ้ำในหน้า ใช้จริงสิ้นวัน</div>`:''}</section>
+  ${sauceOn()?`<section class="panel"><h3>ซอสที่ใช้ <span class="opt">(ตัดวัตถุดิบซอสอัตโนมัติ)</span></h3><div class="list" id="sauces"></div><button type="button" class="add" id="addS">+ เพิ่มสูตรซอส</button>
+  <div class="hint">เลือกสูตร + จำนวนหม้อที่ต้มสำหรับสินค้านี้ • ระบบตัด กัวกัม เกลือ แป้ง น้ำตาล ฯลฯ ตามสูตร จาก ${esc(storeLoc())} • ไม่ต้องกรอกซ้ำในหน้า ใช้จริงสิ้นวัน</div></section>`:''}
   <section class="panel"><h3>ปลาที่ใช้จริง <span class="opt">(ตัดจากไลน์ผลิต)</span></h3><div class="list" id="lines"></div><button type="button" class="add" id="add">+ เพิ่มปลาอีกชนิด</button>
   <div class="grid2 keep"><div class="field"><label for="fw">ปลาเสีย (กก.)</label><input id="fw" class="num" type="number" inputmode="decimal" min="0" step="0.01"></div>
   <div class="field"><label for="sw">ซอสเสีย (กก.)</label><input id="sw" class="num" type="number" inputmode="decimal" min="0" step="0.01"></div></div>
@@ -717,6 +732,9 @@ function fProduce(){
     <div class="field"><span class="lbl">รูปแบบ</span>${seg('form',['ปลาตัว','ปลาตัด'],'')}</div></div>
     <div class="field"><label>ปลาใช้จริง (กก.)</label><input class="kg num" type="number" inputmode="decimal" min="0" step="0.01"></div>`,'ปลาชนิดที่');
   $('#add').onclick=add;add();
+  if(sauceOn()){const addS=()=>addLine('#sauces',`<div class="grid2 keep"><div class="field"><label>สูตรซอส</label><select class="rc"><option value="">เลือกสูตร</option>${M().recipes.map(r=>`<option>${esc(r.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>จำนวนหม้อ</label><input class="bt num" type="number" inputmode="decimal" min="0" step="0.5"></div></div>`,'สูตรที่');
+    $('#addS').onclick=addS;addS();}
   const check=()=>{let k=0;$$('#lines .kg').forEach(i=>k+=n(i.value)||0);$('#tVal').textContent=fmt(k,2)+' กก.';
     const g=n(val(null,'#good')),a=n(val(null,'#avg'));const c=$('#chk');
     if(g>0&&a>0&&k>0&&a*g/1000>k){c.textContent='⚠ น้ำหนักปลาเฉลี่ย × กระป๋องดี ('+fmt(a*g/1000,1)+' กก.) มากกว่าปลาใช้จริง ตรวจน้ำหนักปลา/ปลาใช้จริงอีกครั้ง';c.className='hint warn';}else c.textContent='';};
@@ -727,7 +745,15 @@ function fProduce(){
       if(!sp&&!val(d,'.kg'))return;if(!sp||!fm||!(kg>0)){errs.push(`ปลาชนิดที่ ${i+1}: เลือกชนิด รูปแบบ และกรอก กก.`);return;}
       fish.push({item:sp+' ('+fm+')',kg});sum.push([sp+' ('+fm+')','ตัดจากไลน์ผลิต',fmt(kg,2)+' กก.']);});
     sum.unshift([sku||'-','กระป๋องเสีย '+fmt(val(null,'#bad')||0),fmt(good)+' กป ดี']);
-    return {errs,sum,head:'ผลิต'+(val(null,'#lot')?' • ล็อต '+val(null,'#lot'):''),payload:{sku,lot:val(null,'#lot'),good,bad:val(null,'#bad'),fishWaste:val(null,'#fw'),sauceWaste:val(null,'#sw'),avgG:val(null,'#avg'),note:val(null,'#note'),fish}};};
+    const badL=B.autoCans?val(null,'#badL'):'',bc=n(val(null,'#bad'))||0,bl=n(badL)||0;
+    if(B.autoCans){[['bad','กระป๋องเสีย'],['badL','ฝาเสีย']].forEach(([k,l])=>{const v=val(null,'#'+k);if(v!==''&&(!(n(v)>=0)||n(v)%1))errs.push(l+': ใส่จำนวนเต็ม');});
+      sum.push(['กระป๋อง (ตัดอัตโนมัติ)','ใช้ '+fmt(good)+' • เสีย '+fmt(bc),fmt(good+bc)+' ใบ'],['ฝากระป๋อง (ตัดอัตโนมัติ)','ใช้ '+fmt(good)+' • เสีย '+fmt(bl),fmt(good+bl)+' ฝา']);}
+    const sauces=[];
+    if(sauceOn()){$$('#sauces .item').forEach((d,i)=>{const rc=val(d,'.rc'),b=n(val(d,'.bt'));if(!rc&&!val(d,'.bt'))return;
+        const r=M().recipes.find(x=>x.name===rc);if(!r||!(b>0)||b>100){errs.push(`สูตรที่ ${i+1}: เลือกสูตรและกรอกจำนวนหม้อ`);return;}
+        sauces.push({recipe:r.name,batches:b});sum.push([r.name+' × '+b+' หม้อ (ตัดอัตโนมัติ)',r.lines.map(l=>l.item+' '+(Math.round(l.kg*b*1000)/1000)+' กก.').join(' • '),'']);});
+      if(!sauces.length)sum.push(['⚠ ยังไม่ได้เลือกสูตรซอส','วัตถุดิบซอสจะไม่ถูกตัด ถ้าต้มซอสวันนี้ ให้กดแก้ไขแล้วเลือกสูตร','']);}
+    return {errs,sum,head:'ผลิต'+(val(null,'#lot')?' • ล็อต '+val(null,'#lot'):''),payload:{sku,lot:val(null,'#lot'),good,bad:val(null,'#bad'),autoCans:!!B.autoCans,badLids:badL,sauces,fishWaste:val(null,'#fw'),sauceWaste:val(null,'#sw'),avgG:val(null,'#avg'),note:val(null,'#note'),fish}};};
 }
 
 /* ---------- ติดฉลาก ---------- */
@@ -875,12 +901,13 @@ function fCount(){
   shell('count',`<section class="panel"><div class="field"><label>รอบการนับ</label>${seg('ctype',[['วัน','ประจำวัน'],['สัปดาห์','ประจำสัปดาห์'],['เดือน','ประจำเดือน']],'วัน')}</div>
   <div class="field"><label for="loc">สถานที่นับ</label><select id="loc"></select></div>
   <div class="field"><label for="q">ค้นหารายการ</label><input id="q" placeholder="พิมพ์ชื่อ เช่น แชลั้น กล่อง ฉลาก"></div>
-  <div class="hint">ห้องเย็น = นับปลา • คลังวัตถุดิบ = ส่วนผสม ฉลาก กล่อง OEM ฯลฯ • แตะหัวข้อเพื่อเปิด/ปิด • กรอกเฉพาะที่นับ • 0 = นับแล้วไม่มีของ • ช่องว่าง = ไม่ได้นับ</div></section>
+  <div class="hint">${hasCold()?'ห้องเย็น':LINE} = นับปลา • คลังวัตถุดิบ = ส่วนผสม ฉลาก กล่อง OEM ฯลฯ • แตะหัวข้อเพื่อเปิด/ปิด • กรอกเฉพาะที่นับ • 0 = นับแล้วไม่มีของ • ช่องว่าง = ไม่ได้นับ</div></section>
   <section class="panel"><h3 id="cTitle">รายการ</h3><div id="rows"></div>
   <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div></section>`);
   const ctype=()=>{const b=$('[data-seg="ctype"] button[aria-pressed="true"]');return b?b.dataset.v:'วัน';};
   const setType=v=>$$('[data-seg="ctype"] button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
-  const locOpts=()=>{$('#loc').innerHTML=M().locations.filter(l=>l.factory===factory&&l.type!=='ไลน์ผลิต').map(l=>`<option data-type="${esc(l.type)}">${esc(l.name)}</option>`).join('');rows();};
+  const locOpts=()=>{$('#loc').innerHTML=M().locations.filter(l=>l.factory===factory&&l.type!=='ไลน์ผลิต'&&(hasCold()||l.type!=='ห้องเย็น')).map(l=>`<option data-type="${esc(l.type)}">${esc(l.name)}</option>`).join('')
+    +(hasCold()?'':`<option data-type="ห้องเย็น" value="${LINE}">${LINE} (นับปลาค้างไลน์)</option>`);rows();};   /* no cold room: fish are counted where they are, on ไลน์ผลิต */
   const tally=()=>$$('#rows details.cg').forEach(d=>{const ins=$$('.cq',d);d.querySelector('.cnt').textContent=ins.filter(x=>x.value.trim()!=='').length+'/'+ins.length;});
   const rows=()=>{const o=$('#loc').selectedOptions[0];const cold=o&&o.dataset.type==='ห้องเย็น';setType(cold?'วัน':'สัปดาห์');
     const list=cold?fishItems():otherItems();const groups=CGROUPS.map(g=>[g[0],[]]);
