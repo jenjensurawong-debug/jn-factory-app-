@@ -471,6 +471,7 @@ const TILES=[
   ['maint','ซ่อมบำรุงเครื่องจักร','บันทึกงานซ่อม แผน PM เวลาหยุดเครื่อง','mt'],
   ['qc','ตรวจสอบคุณภาพ QC','บันทึกการตรวจ ทวนสอบ ล็อต HOLD','mt']
 ];
+const oneLoc=nm=>nm==='กระป๋อง'||nm==='ฝากระป๋อง'||(M().recipes||[]).some(r=>r.lines.some(l=>l.item===nm));   /* kept in คลัง only: receipts, moves, usage and auto-deduct all use คลัง */
 const NOCOLD_TXT={stock:'คลัง ไลน์ผลิต สินค้าสำเร็จรูป • ดูยอดเพื่อสั่งของ',move:'ย้ายจากคลัง ↔ ไลน์ผลิต',count:'ยอดนับจริง คลัง / ปลาค้างไลน์'};
 const sauceOn=()=>!!(B&&B.autoSauce&&M().recipes&&M().recipes.length);
 const sauceItems=()=>sauceOn()?M().recipes.flatMap(r=>r.lines.map(l=>l.item)):[];
@@ -669,7 +670,7 @@ function fReceive(){
     }
   };
   const matInfo=d=>{const it=itemBy(d.querySelector('.it').value);d.querySelector('.punit').textContent=it?it.unit:'หน่วย';d.querySelector('.unit').textContent=it?'('+it.unit+')':'';d.querySelector('.bunit').textContent=it?'('+it.base+' จากใบส่งของ)':'';
-    d.querySelector('.basef').hidden=!it||!!it.pack; d.querySelector('.lotrow').hidden=!it||it.cat!=='วัตถุดิบ'; totals();};
+    d.querySelector('.basef').hidden=!it||!!it.pack; {const lk=!!(it&&oneLoc(it.name));$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.hidden=lk;else if(lk)b.setAttribute('aria-pressed','true');});if(lk)$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.setAttribute('aria-pressed','false');});} d.querySelector('.lotrow').hidden=!it||it.cat!=='วัตถุดิบ'; totals();};
   const reset=()=>{sdSync();setSup();$('#lines').innerHTML='';add();$$('#lines .prf').forEach(x=>x.hidden=xfer());totals();};
   refreshLocs=()=>$$('#lines .dw').forEach(w=>w.innerHTML=mode()==='fish'?destFish():destMat());
   $('[data-seg="mode"]').addEventListener('segchange',reset);
@@ -701,7 +702,7 @@ function fReceive(){
       if(fish){const sp=val(d,'.sp'),fm=segVal(d,'form'),kg=n(val(d,'.kg')),cr=n(val(d,'.crates')),loc=segVal(d,'dest');
         if(!sp||!fm||!(kg>0)||!(cr>=0)){errs.push(`ปลาชนิดที่ ${i+1}: เลือกชนิด รูปแบบ (ตัว/ตัด) และกรอกกระบะ + น้ำหนัก`);return;}
         const item=sp+' ('+fm+')';const pr=x?'':val(d,'.price');lines.push({item,loc,kg,crates:cr,price:pr,fromLoc:x?segVal(d,'from'):''});sum.push([item,(loc===LINE?'เข้าไลน์ผลิตตรง':loc)+' • '+fmt(cr)+' กระบะ'+(pr?' • '+fmt(pr,2)+' บ./กก.':''),fmt(kg,2)+' กก.']);}
-      else{const it=itemBy(val(d,'.it')),q=n(val(d,'.qty')),b=n(val(d,'.base')),loc=segVal(d,'dest');
+      else{const it=itemBy(val(d,'.it')),q=n(val(d,'.qty')),b=n(val(d,'.base')),loc=it&&oneLoc(it.name)?storeLoc():segVal(d,'dest');
         if(!it||!(q>0)){errs.push(`รายการที่ ${i+1}: เลือกรายการและกรอกจำนวน`);return;}
         if(!it.pack&&!(b>0)){errs.push(`รายการที่ ${i+1}: กรอกจำนวนรวม (${it.base}) จากใบส่งของ`);return;}
         const base=it.pack?q*it.pack:b;const pr=x?'':val(d,'.price');lines.push({item:it.name,loc,qty:q,base,lot:val(d,'.lot'),exp:val(d,'.exp'),price:pr});
@@ -721,12 +722,12 @@ function fMove(){
   const storeOpts=it=>{const l=it&&it.cat==='ปลา'?coldLocs():[storeLoc()];return l.map(x=>`<option>${esc(x)}</option>`).join('');};
   const cw=hasCold()?'ห้องเย็น/คลัง':'คลัง';
   const hint=()=>{$('#dirHint').textContent=segVal(null,'dir')==='back'?'ของเหลือบนไลน์ที่ส่งกลับเข้า'+cw+(hasCold()?'':' • ปลาที่เหลือให้อยู่ที่ไลน์ผลิต ไม่ต้องคืน'):'ของที่นำออกจาก'+cw+' ไปใช้บนไลน์ผลิต';$$('#lines .slbl').forEach(s=>s.textContent=segVal(null,'dir')==='back'?'คืนเข้า':'เบิกจาก');};
-  const add=()=>{const d=addLine('#lines',`<div class="field"><label>รายการ</label><select class="it">${itemOptions(hasCold()?M().items:otherItems(),'เลือกรายการ')}</select></div>
+  const add=()=>{const d=addLine('#lines',`<div class="field"><label>รายการ</label><select class="it">${itemOptions((hasCold()?M().items:otherItems()).filter(i=>!oneLoc(i.name)),'เลือกรายการ')}</select></div>
     <div class="grid2 keep"><div class="field"><label class="slbl">เบิกจาก</label><select class="st">${storeOpts(null)}</select></div>
     <div class="field"><label>จำนวน <span class="bu opt"></span></label><input class="qty num" type="number" inputmode="decimal" min="0" step="0.01"></div></div>
     <div class="field crf" hidden><label>จำนวนกระบะ <span class="opt">(ถ้ามี)</span></label><input class="crates num" type="number" inputmode="numeric" min="0"></div>`,'รายการที่');
     d.querySelector('.it').onchange=()=>{const it=itemBy(val(d,'.it'));d.querySelector('.st').innerHTML=storeOpts(it);d.querySelector('.bu').textContent=it?'('+it.base+')':'';d.querySelector('.crf').hidden=!it||it.cat!=='ปลา';};hint();};
-  refreshLocs=()=>$$('#lines .item').forEach(d=>{const sel=d.querySelector('.it'),v=sel.value;sel.innerHTML=itemOptions(hasCold()?M().items:otherItems(),'เลือกรายการ');sel.value=v;if(sel.value!==v)sel.onchange();d.querySelector('.st').innerHTML=storeOpts(itemBy(val(d,'.it')));});
+  refreshLocs=()=>$$('#lines .item').forEach(d=>{const sel=d.querySelector('.it'),v=sel.value;sel.innerHTML=itemOptions((hasCold()?M().items:otherItems()).filter(i=>!oneLoc(i.name)),'เลือกรายการ');sel.value=v;if(sel.value!==v)sel.onchange();d.querySelector('.st').innerHTML=storeOpts(itemBy(val(d,'.it')));});
   $('[data-seg="dir"]').addEventListener('segchange',hint);$('#add').onclick=add;add();hint();
   pending=()=>{const dir=segVal(null,'dir'),lines=[],sum=[],errs=[];
     $$('#lines .item').forEach((d,i)=>{const it=itemBy(val(d,'.it')),q=n(val(d,'.qty')),st=val(d,'.st');
@@ -760,9 +761,9 @@ function fUse(){
     $$('#quick .qrow').forEach(r=>{const w=!!r.dataset.waste&&type!=='ตัดเสีย',v=r.querySelector('input').value.trim(),q=n(v);
       if(r.hidden||(r.dataset.waste&&type==='ตัดเสีย'))return;
       if(w&&v!==''&&(!(q>=0)||q%1)){errs.push(r.dataset.item+'เสีย: ใส่จำนวนเต็ม');return;}
-      if(q>0){const it=itemBy(r.dataset.item);lines.push(w?{item:it.name,qty:q,from,waste:true}:{item:it.name,qty:q,from});sum.push([it.name+(w?' • เสีย':''),w?'ตัดเสีย จาก '+from:'จาก '+from,fmt(q)+' '+it.base]);}});
+      if(q>0){const it=itemBy(r.dataset.item);const fr=oneLoc(it.name)?storeLoc():from;lines.push(w?{item:it.name,qty:q,from:fr,waste:true}:{item:it.name,qty:q,from:fr});sum.push([it.name+(w?' • เสีย':''),w?'ตัดเสีย จาก '+fr:'จาก '+fr,fmt(q)+' '+it.base]);}});
     $$('#lines .item').forEach((d,i)=>{const it=itemBy(val(d,'.it')),q=n(val(d,'.qty'));if(!it&&!val(d,'.qty'))return;
-      if(!it||!(q>0)){errs.push(`รายการอื่นที่ ${i+1}: เลือกรายการและกรอกจำนวน`);return;}lines.push({item:it.name,qty:q,from});sum.push([it.name,'จาก '+from,fmt(q)+' '+it.base]);});
+      if(!it||!(q>0)){errs.push(`รายการอื่นที่ ${i+1}: เลือกรายการและกรอกจำนวน`);return;}const fr=oneLoc(it.name)?storeLoc():from;lines.push({item:it.name,qty:q,from:fr});sum.push([it.name,'จาก '+fr,fmt(q)+' '+it.base]);});
     if(!lines.length&&!errs.length)errs.push('ยังไม่มีรายการที่กรอกจำนวน');
     return {errs,sum,head:(type==='ตัดเสีย'?'ตัดเสีย':'ใช้ผลิตจริง')+' • ตัดจาก '+from,payload:{type,note:val(null,'#note'),lines}};};
 }
