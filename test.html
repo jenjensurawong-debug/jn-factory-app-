@@ -454,7 +454,7 @@ function renderStock(){
       body=k.length?k.map(l=>`<details class="cg" open><summary><span>${esc(l)}</span><span class="chip">${g[l].length}</span></summary><div class="rows">${g[l].map(row).join('')}</div></details>`).join(''):'<p class="hint">ไม่มีปลาในห้องเย็น</p>';}
     else body=list.length?group(list):'<p class="hint">'+(stkTab==='ไลน์ผลิต'?'ตอนนี้ไม่มีของที่เบิกเข้าไลน์ไว้':'ยังไม่มียอด')+'</p>';
   }
-  const cl=stkTab==='คลัง'&&d.cl&&d.cl.length?d.cl:null, sg=v=>(v>0?'+':'')+fmt(v), dd=s=>new Date(s+'T00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short'});
+  const clR=(d.cl||[]).filter(x=>x.from>=CL_SINCE), cl=stkTab==='คลัง'&&clR.length?clR:null, sg=v=>(v>0?'+':'')+fmt(v), dd=s=>new Date(s+'T00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short'});
   const clBox=cl?`<section class="panel"><h3>กระป๋อง ฝา • ระบบ vs นับจริง</h3>${CL_ITEMS.map(nm=>{const r=cl.filter(x=>x.item===nm).slice(-7).reverse();return r.length?`<h4 class="stkh">${esc(nm)}</h4><div class="tbl clv"><table><thead><tr><th style="text-align:left">วันที่นับ</th><th>ระบบ</th><th>นับจริง</th><th>ต่าง</th></tr></thead><tbody>${r.map(x=>`<tr><td style="text-align:left">${dd(x.date)}<small>ยกมา ${fmt(x.open)} (${dd(x.from)}) • รับ ${fmt(x.inn)} • ใช้ ${fmt(x.used)} • เสีย ${fmt(x.waste)}${x.other?' • ย้าย '+sg(x.other):''}</small></td><td>${fmt(x.book)}</td><td>${fmt(x.count)}</td><td><b>${sg(x.diff)}</b></td></tr>`).join('')}</tbody></table></div>`:'';}).join('')}<p class="hint">ระบบ = ยอดนับครั้งก่อน + รับเข้า − ใช้ผลิต − เสีย • ต่าง = นับจริง − ระบบ (บวก = ของมีมากกว่าในระบบ, ลบ = น้อยกว่า) • ใช้ดูว่าวันไหนต้องตรวจเพิ่ม เช่น ใบส่งของ EQ หรือยอดผลิต</p></section>`:'';
   $('#stk').innerHTML=`${low.length?`<section class="panel stklow"><h3>ต้องสั่งเพิ่ม (${low.length})</h3><div class="rows">${low.map(x=>`<div class="r stkr bad"><span>${esc(x.item)}<small class="stkb">${esc(x.loc)}</small></span><b class="num">${fmt(x.bal,x.unit==='กก.'?2:0)} ${esc(x.unit)}</b></div>`).join('')}</div><p class="hint">ยอดต่ำกว่าหรือเท่าจุดสั่งซื้อ</p></section>`:''}
   ${clBox}<section class="panel">${seg('stab',[['คลัง','คลัง'],...(showCold?[['ห้องเย็น','ห้องเย็น/ถังดอง']]:[]),['ไลน์ผลิต','ไลน์ผลิต'],['สำเร็จรูป','สินค้า']],stkTab)}
@@ -481,7 +481,8 @@ const TILES=[
   ['maint','ซ่อมบำรุงเครื่องจักร','บันทึกงานซ่อม แผน PM เวลาหยุดเครื่อง','mt'],
   ['qc','ตรวจสอบคุณภาพ QC','บันทึกการตรวจ ทวนสอบ ล็อต HOLD','mt']
 ];
-const CL_ITEMS=['กระป๋อง','ฝากระป๋อง'];   /* empty cans + lids: tag photo on receipt, end-of-day count in คลัง (pallets + loose), book vs count on the stock screen */
+const CL_ITEMS=['กระป๋อง','ฝากระป๋อง'];
+const CL_SINCE='2026-12-06';   /* before the 6 Dec full count, cans/lids were split between คลัง and ไลน์ผลิต, so older periods don't compare */   /* empty cans + lids: tag photo on receipt, end-of-day count in คลัง (pallets + loose), book vs count on the stock screen */
 const oneLoc=nm=>nm==='กระป๋อง'||nm==='ฝากระป๋อง'||(M().recipes||[]).some(r=>r.lines.some(l=>l.item===nm));   /* kept in คลัง only: receipts, moves, usage and auto-deduct all use คลัง */
 const NOCOLD_TXT={stock:'คลัง ไลน์ผลิต สินค้าสำเร็จรูป • ดูยอดเพื่อสั่งของ',move:'ย้ายจากคลัง ↔ ไลน์ผลิต',count:'ยอดนับจริง คลัง / ปลาค้างไลน์'};
 const sauceOn=()=>!!(B&&B.autoSauce&&M().recipes&&M().recipes.length);
