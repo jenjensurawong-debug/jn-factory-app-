@@ -682,7 +682,7 @@ function fReceive(){
     }
   };
   const matInfo=d=>{const it=itemBy(d.querySelector('.it').value);d.querySelector('.punit').textContent=it?it.unit:'หน่วย';d.querySelector('.unit').textContent=it?'('+it.unit+')':'';d.querySelector('.bunit').textContent=it?'('+it.base+' จากใบส่งของ)':'';
-    d.querySelector('.basef').hidden=!it||!!it.pack; {const lk=!!(it&&oneLoc(it.name));$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.hidden=lk;else if(lk)b.setAttribute('aria-pressed','true');});if(lk)$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.setAttribute('aria-pressed','false');});} d.querySelector('.lotrow').hidden=!it||it.cat!=='วัตถุดิบ'; totals();};
+    d.querySelector('.basef').hidden=!it||!!it.pack; {const lk=!!(it&&oneLoc(it.name));$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.hidden=lk;else if(lk)b.setAttribute('aria-pressed','true');});if(lk)$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.setAttribute('aria-pressed','false');});} d.querySelector('.lotrow').hidden=!it||it.cat!=='วัตถุดิบ'; $('#photoOpt').textContent=$$('#lines .it').some(s=>CL_ITEMS.includes(s.value))?'(กระป๋อง/ฝา: ต้องมีรูปป้ายพาเลท • เพิ่มได้หลายรูป)':'(ถ้ามี • เพิ่มได้หลายรูป)'; totals();};
   const reset=()=>{sdSync();setSup();$('#lines').innerHTML='';add();$$('#lines .prf').forEach(x=>x.hidden=xfer());totals();};
   refreshLocs=()=>$$('#lines .dw').forEach(w=>w.innerHTML=mode()==='fish'?destFish():destMat());
   $('[data-seg="mode"]').addEventListener('segchange',reset);
@@ -993,7 +993,7 @@ function fCount(){
     $('#cTitle').textContent=cold?'ปลา (กก.)  •  ช่องขวา = กักกัน/รอ QC':'วัตถุดิบ บรรจุภัณฑ์ และอื่นๆ';
     const plRow=i=>`<div class="qrow pl" data-item="${esc(i.name)}" data-pack="${i.pack||0}"><span>${esc(i.name)}<small class="pt">${i.pack?'1 พาเลท = '+fmt(i.pack)+' '+esc(i.base):''}</small></span>`
       +(i.pack?`<input class="num cp" type="number" inputmode="numeric" min="0" step="1" placeholder="พาเลท" aria-label="${esc(i.name)} พาเลทเต็ม">`:'<span></span>')
-      +`<input class="num cq" type="number" inputmode="numeric" min="0" step="1" placeholder="${i.pack?'เศษ ('+esc(i.base)+')':esc(i.base)}" aria-label="${esc(i.name)} ${i.pack?'เศษ':''}"></div>`;
+      +`<input class="num cq" type="number" inputmode="numeric" min="0" step="1" placeholder="${i.pack?'เศษ':esc(i.base)}" aria-label="${esc(i.name)} ${i.pack?'เศษ':''}"></div>`;
     $('#rows').innerHTML=(cl.length?`<details class="cg" open><summary><span>กระป๋อง ฝา • นับทุกเย็น</span><span class="chip cnt"></span></summary><p class="hint">นับของที่เหลือในคลังตอนเลิกงาน • พาเลทเต็ม + เศษที่เหลือ (${cl.map(i=>esc(i.base)).join(' / ')}) • ไม่มีเศษ ใส่ 0</p>${cl.map(plRow).join('')}</details>`:'')+groups.filter(g=>g[1].length).map(g=>`<details class="cg"${cold?' open':''}><summary><span>${esc(g[0])}</span><span class="chip cnt"></span></summary>`+g[1].map(i=>`<div class="qrow ${cold?'fish':''}" data-item="${esc(i.name)}"><span>${esc(i.name)}</span><input class="num cq" type="number" inputmode="decimal" min="0" step="0.01" aria-label="${esc(i.name)}">${cold?'<input class="num qc" type="number" inputmode="decimal" min="0" step="0.01" placeholder="QC" aria-label="QC">':`<span class="u">${esc(i.base)}</span>`}</div>`).join('')+'</details>').join('');
     tally();};
   refreshLocs=locOpts;$('#loc').onchange=rows;locOpts();
