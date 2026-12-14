@@ -94,6 +94,10 @@ textarea{min-height:60px;resize:vertical}
 .qrow input{min-height:40px;padding:6px 10px}
 .qrow .u{font-size:12px;color:var(--muted)}
 .qrow.fish{grid-template-columns:minmax(0,1fr) 100px 90px}
+.qrow.pl{grid-template-columns:minmax(0,1fr) 76px 100px}
+.qrow.pl small{display:block;font-size:12px;color:var(--muted)}
+.clv td small{display:block;font-size:11.5px;color:var(--muted);font-weight:400}
+.phs{display:flex;gap:6px;flex-wrap:wrap}.phs img{height:72px;border-radius:6px;border:1px solid var(--line)}
 .list{display:grid;gap:8px}
 .entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .entry .t{font-weight:600}
@@ -288,6 +292,10 @@ const segVal=(el,name)=>{const b=(el||document).querySelector(`[data-seg="${name
 document.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;const s=b.parentElement;$$('button',s).forEach(x=>x.setAttribute('aria-pressed',x===b));s.dispatchEvent(new CustomEvent('segchange',{bubbles:true,detail:b.dataset.v}));});
 const val=(el,sel)=>{const x=(el||document).querySelector(sel);return x?x.value.trim():'';};
 const n=v=>v===''?NaN:Number(v);
+function stitch(urls){if(urls.length===1)return Promise.resolve(urls[0]);return Promise.all(urls.map(u=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('อ่านรูปไม่ได้ ลองถ่ายใหม่'));i.src=u;}))).then(imgs=>{
+  const W=Math.min(1200,Math.max(...imgs.map(i=>i.width)));let H=imgs.reduce((a,i)=>a+Math.round(i.height*W/i.width),0);const k=Math.min(1,6000/H);
+  const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+  let y=0;imgs.forEach(i=>{const h=Math.round(i.height*W/i.width*k);g.drawImage(i,0,y,c.width,h);y+=h;});return c.toDataURL('image/jpeg',0.7);});}
 function shrink(file){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const max=1600;let w=img.width,h=img.height;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.7));};img.onerror=()=>rej(new Error('อ่านรูปไม่ได้ ลองถ่ายใหม่'));img.src=url;});}
 
 /* ---------- boot ---------- */
@@ -420,8 +428,10 @@ function renderStock(){
       body=k.length?k.map(l=>`<details class="cg" open><summary><span>${esc(l)}</span><span class="chip">${g[l].length}</span></summary><div class="rows">${g[l].map(row).join('')}</div></details>`).join(''):'<p class="hint">ไม่มีปลาในห้องเย็น</p>';}
     else body=list.length?group(list):'<p class="hint">'+(stkTab==='ไลน์ผลิต'?'ตอนนี้ไม่มีของที่เบิกเข้าไลน์ไว้':'ยังไม่มียอด')+'</p>';
   }
+  const clR=(d.cl||[]).filter(x=>x.from>=CL_SINCE), cl=stkTab==='คลัง'&&clR.length?clR:null, sg=v=>(v>0?'+':'')+fmt(v), dd=s=>new Date(s+'T00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short'});
+  const clBox=cl?`<section class="panel"><h3>กระป๋อง ฝา • ระบบ vs นับจริง</h3>${CL_ITEMS.map(nm=>{const r=cl.filter(x=>x.item===nm).slice(-7).reverse();return r.length?`<h4 class="stkh">${esc(nm)}</h4><div class="tbl clv"><table><thead><tr><th style="text-align:left">วันที่นับ</th><th>ระบบ</th><th>นับจริง</th><th>ต่าง</th></tr></thead><tbody>${r.map(x=>`<tr><td style="text-align:left">${dd(x.date)}<small>ยกมา ${fmt(x.open)} (${dd(x.from)}) • รับ ${fmt(x.inn)} • ใช้ ${fmt(x.used)} • เสีย ${fmt(x.waste)}${x.other?' • ย้าย '+sg(x.other):''}</small></td><td>${fmt(x.book)}</td><td>${fmt(x.count)}</td><td><b>${sg(x.diff)}</b></td></tr>`).join('')}</tbody></table></div>`:'';}).join('')}<p class="hint">ระบบ = ยอดนับครั้งก่อน + รับเข้า − ใช้ผลิต − เสีย • ต่าง = นับจริง − ระบบ (บวก = ของมีมากกว่าในระบบ, ลบ = น้อยกว่า) • ใช้ดูว่าวันไหนต้องตรวจเพิ่ม เช่น ใบส่งของ EQ หรือยอดผลิต</p></section>`:'';
   $('#stk').innerHTML=`${low.length?`<section class="panel stklow"><h3>ต้องสั่งเพิ่ม (${low.length})</h3><div class="rows">${low.map(x=>`<div class="r stkr bad"><span>${esc(x.item)}<small class="stkb">${esc(x.loc)}</small></span><b class="num">${fmt(x.bal,x.unit==='กก.'?2:0)} ${esc(x.unit)}</b></div>`).join('')}</div><p class="hint">ยอดต่ำกว่าหรือเท่าจุดสั่งซื้อ</p></section>`:''}
-  <section class="panel">${seg('stab',[['คลัง','คลัง'],...(showCold?[['ห้องเย็น','ห้องเย็น/ถังดอง']]:[]),['ไลน์ผลิต','ไลน์ผลิต'],['สำเร็จรูป','สินค้า']],stkTab)}
+  ${clBox}<section class="panel">${seg('stab',[['คลัง','คลัง'],...(showCold?[['ห้องเย็น','ห้องเย็น/ถังดอง']]:[]),['ไลน์ผลิต','ไลน์ผลิต'],['สำเร็จรูป','สินค้า']],stkTab)}
   <div class="stkinfo"><b>${info[stkTab][0]}</b><span>${info[stkTab][1]}</span></div>${body}</section>
   <p class="hint" style="text-align:center">ข้อมูล ณ ${esc(d.asOf)} น. • ยอดอัปเดตทุก 5 นาที <button type="button" class="linkbtn" id="sref">รีเฟรช</button></p>`;
   $('[data-seg="stab"]').addEventListener('segchange',e=>{stkTab=e.detail;renderStock();window.scrollTo(0,0);});
@@ -444,6 +454,8 @@ const TILES=[
   ['labor','ค่าแรง / OT','ยอดรวมค่าแรงและ OT รายวัน','lab'],
   ['maint','ซ่อมบำรุงเครื่องจักร','บันทึกงานซ่อม แผน PM เวลาหยุดเครื่อง','mt']
 ];
+const CL_ITEMS=['กระป๋อง','ฝากระป๋อง'];
+const CL_SINCE='2026-12-06';   /* before the 6 Dec full count, cans/lids were split between คลัง and ไลน์ผลิต, so older periods don't compare */   /* empty cans + lids: tag photo on receipt, end-of-day count in คลัง (pallets + loose), book vs count on the stock screen */
 const oneLoc=nm=>nm==='กระป๋อง'||nm==='ฝากระป๋อง'||(M().recipes||[]).some(r=>r.lines.some(l=>l.item===nm));   /* kept in คลัง only: receipts, moves, usage and auto-deduct all use คลัง */
 const NOCOLD_TXT={stock:'คลัง ไลน์ผลิต สินค้าสำเร็จรูป • ดูยอดเพื่อสั่งของ',move:'ย้ายจากคลัง ↔ ไลน์ผลิต',count:'ยอดนับจริง คลัง / ปลาค้างไลน์'};
 const sauceOn=()=>!!(B&&B.autoSauce&&M().recipes&&M().recipes.length);
@@ -567,7 +579,7 @@ function fReceive(){
     <div class="field"><span class="lbl">รับอะไร</span>${seg('mode',[['fish','ปลาสด'],['mat','วัตถุดิบ / บรรจุภัณฑ์ / อื่นๆ'],['fg','สินค้าสำเร็จรูป (ปลากระป๋อง)']],'fish')}</div>
     <div class="grid2"><div class="field" id="supF"><label for="sup">ผู้ขาย</label><select id="sup"></select></div>
     <div class="field"><label for="doc">เลขที่เอกสาร / ใบชั่ง <span class="opt">(ถ้ามี)</span></label><input id="doc"></div></div>
-    <div class="field"><label for="photo">รูปใบส่งของ <span class="opt">(ถ้ามี)</span></label><input id="photo" type="file" accept="image/*" capture="environment"><img id="photoPrev" alt="รูปใบส่งของ" hidden style="max-height:140px;border-radius:8px;border:1px solid var(--line);justify-self:start"></div></section>
+    <div class="field"><label for="photo">รูปใบส่งของ / ป้ายพาเลท <span class="opt" id="photoOpt">(ถ้ามี • เพิ่มได้หลายรูป)</span></label><input id="photo" type="file" accept="image/*" capture="environment"><div class="phs" id="photoPrev" hidden></div><button type="button" class="linkbtn" id="photoClr" hidden>ลบรูปทั้งหมด</button></div></section>
     <section class="panel"><h3>รายการ</h3><div class="list" id="lines"></div><button type="button" class="add" id="add">+ เพิ่มรายการ (ต้นทางเดียวกัน)</button>
     <div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div>
     <div class="total"><span id="tSub">รวม</span><b class="num" id="tVal">0</b></div></section>`);
@@ -614,7 +626,7 @@ function fReceive(){
     }
   };
   const matInfo=d=>{const it=itemBy(d.querySelector('.it').value);d.querySelector('.punit').textContent=it?it.unit:'หน่วย';d.querySelector('.unit').textContent=it?'('+it.unit+')':'';d.querySelector('.bunit').textContent=it?'('+it.base+' จากใบส่งของ)':'';
-    d.querySelector('.basef').hidden=!it||!!it.pack; {const lk=!!(it&&oneLoc(it.name));$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.hidden=lk;else if(lk)b.setAttribute('aria-pressed','true');});if(lk)$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.setAttribute('aria-pressed','false');});} d.querySelector('.lotrow').hidden=!it||it.cat!=='วัตถุดิบ'; totals();};
+    d.querySelector('.basef').hidden=!it||!!it.pack; {const lk=!!(it&&oneLoc(it.name));$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.hidden=lk;else if(lk)b.setAttribute('aria-pressed','true');});if(lk)$$('.dw button',d).forEach(b=>{if(b.dataset.v===LINE)b.setAttribute('aria-pressed','false');});} d.querySelector('.lotrow').hidden=!it||it.cat!=='วัตถุดิบ'; $('#photoOpt').textContent=$$('#lines .it').some(s=>CL_ITEMS.includes(s.value))?'(กระป๋อง/ฝา: ต้องมีรูปป้ายพาเลท • เพิ่มได้หลายรูป)':'(ถ้ามี • เพิ่มได้หลายรูป)'; totals();};
   const reset=()=>{sdSync();setSup();$('#lines').innerHTML='';add();$$('#lines .prf').forEach(x=>x.hidden=xfer());totals();};
   refreshLocs=()=>$$('#lines .dw').forEach(w=>w.innerHTML=mode()==='fish'?destFish():destMat());
   $('[data-seg="mode"]').addEventListener('segchange',reset);
@@ -630,10 +642,14 @@ function fReceive(){
       cv.textContent=it&&it.pack&&q?'= '+fmt(q*it.pack)+' '+it.base+' (ขนาดคงที่ '+it.pack+' '+it.base+'/'+it.unit+')':'';});
       $('#tSub').textContent=$$('#lines .item').length+' รายการ';$('#tVal').textContent='';}
   }
-  $('#photo').onchange=async()=>{const f=$('#photo').files[0];if(!f){photoData='';$('#photoPrev').hidden=true;return;}try{photoData=await shrink(f);$('#photoPrev').src=photoData;$('#photoPrev').hidden=false;}catch(e){photoData='';toast(e.message,true);}};
+  /* several photos (e.g. one per EQ pallet tag) are stitched into ONE image, so the backend still gets one photo per receipt */
+  let shots=[];
+  const showShots=()=>{$('#photoPrev').innerHTML=shots.map(u=>`<img src="${u}" alt="รูปที่แนบ">`).join('');$('#photoPrev').hidden=!shots.length;$('#photoClr').hidden=!shots.length;};
+  $('#photo').onchange=async()=>{const f=$('#photo').files[0];if(!f)return;try{shots.push(await shrink(f));photoData=await stitch(shots);showShots();}catch(e){toast(e.message,true);}$('#photo').value='';};
+  $('#photoClr').onclick=()=>{shots=[];photoData='';showShots();};
   reset();
   pending=()=>{
-    const fish=mode()==='fish',isFg=mode()==='fg',sv=srcV(),dv=dstV(),x=xfer(),sup=sv==='ผู้ขาย'?val(null,'#sup'):'',srcO=val(null,'#srcO'),dstO=val(null,'#dstO'),lines=[],fg=[],sum=[],errs=[];
+    const fish=mode()==='fish',isFg=mode()==='fg',sv=srcV(),dv=dstV(),x=xfer(),sup=sv==='ผู้ขาย'?val(null,'#sup'):'',srcO=val(null,'#srcO'),dstO=val(null,'#dstO'),lines=[],fg=[],sum=[],errs=[];let needTag=false;
     if(sv==='ผู้ขาย'&&!sup)errs.push('เลือกผู้ขาย');
     if(sv==='อื่นๆ'&&!srcO)errs.push('ระบุต้นทาง');
     if(dv==='อื่นๆ'&&!dstO)errs.push('ระบุปลายทาง');
@@ -649,9 +665,11 @@ function fReceive(){
       else{const it=itemBy(val(d,'.it')),q=n(val(d,'.qty')),b=n(val(d,'.base')),loc=it&&oneLoc(it.name)?storeLoc():segVal(d,'dest');
         if(!it||!(q>0)){errs.push(`รายการที่ ${i+1}: เลือกรายการและกรอกจำนวน`);return;}
         if(!it.pack&&!(b>0)){errs.push(`รายการที่ ${i+1}: กรอกจำนวนรวม (${it.base}) จากใบส่งของ`);return;}
+        if(CL_ITEMS.includes(it.name))needTag=true;
         const base=it.pack?q*it.pack:b;const pr=x?'':val(d,'.price');lines.push({item:it.name,loc,qty:q,base,lot:val(d,'.lot'),exp:val(d,'.exp'),price:pr});
         sum.push([it.name,(loc===LINE?'เข้าไลน์ผลิตตรง':loc)+' • '+fmt(q)+' '+it.unit+(pr?' • '+fmt(pr,2)+' บ./'+it.unit:''),fmt(base)+' '+it.base]);}
     });
+    if(needTag&&sv==='ผู้ขาย'&&!photoData)errs.push('กระป๋อง / ฝา: ถ่ายรูปป้ายพาเลท (tag) ให้ครบทุกพาเลท ก่อนบันทึก');
     const srcName=sv==='ผู้ขาย'?sup:x?SP:'อื่นๆ: '+srcO, dstName=dv==='อื่นๆ'?'อื่นๆ: '+dstO:dv===SP?SP:'คลัง J&N';
     return {errs,sum,head:srcName+' → '+dstName+(x?' • ย้ายระหว่างโรงงาน':'')+(val(null,'#doc')?' • เอกสาร '+val(null,'#doc'):'')+(photoData?' • มีรูปใบส่งของ':''),payload:{source:sv,sourceOther:sv==='อื่นๆ'?srcO:'',destOther:dv==='อื่นๆ'?dstO:'',supplier:sup,doc:val(null,'#doc'),note:val(null,'#note'),photo:photoData,lines,fg}};
   };
@@ -909,18 +927,27 @@ function fCount(){
   const setType=v=>$$('[data-seg="ctype"] button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
   const locOpts=()=>{$('#loc').innerHTML=M().locations.filter(l=>l.factory===factory&&l.type!=='ไลน์ผลิต'&&(hasCold()||l.type!=='ห้องเย็น')).map(l=>`<option data-type="${esc(l.type)}">${esc(l.name)}</option>`).join('')
     +(hasCold()?'':`<option data-type="ห้องเย็น" value="${LINE}">${LINE} (นับปลาค้างไลน์)</option>`);rows();};   /* no cold room: fish are counted where they are, on ไลน์ผลิต */
-  const tally=()=>$$('#rows details.cg').forEach(d=>{const ins=$$('.cq',d);d.querySelector('.cnt').textContent=ins.filter(x=>x.value.trim()!=='').length+'/'+ins.length;});
+  const tally=()=>{$$('#rows details.cg').forEach(d=>{const rs=$$('.qrow',d);d.querySelector('.cnt').textContent=rs.filter(r=>$$('input.num',r).some(x=>x.value.trim()!=='')).length+'/'+rs.length;});
+    $$('#rows .qrow.pl').forEach(r=>{const p=+r.dataset.pack,cp=r.querySelector('.cp'),a=cp?cp.value.trim():'',b=r.querySelector('.cq').value.trim();r.querySelector('.pt').textContent=(a===''&&b==='')?(p?'1 พาเลท = '+fmt(p):''):'รวม '+fmt((p?n(a)*p:0)+n(b));});};
   const rows=()=>{const o=$('#loc').selectedOptions[0];const cold=o&&o.dataset.type==='ห้องเย็น';setType(cold?'วัน':'สัปดาห์');
-    const list=cold?fishItems():otherItems();const groups=CGROUPS.map(g=>[g[0],[]]);
+    const store=!cold&&o&&o.value===storeLoc();
+    const cl=store?CL_ITEMS.map(itemBy).filter(Boolean):[];
+    const list=(cold?fishItems():otherItems()).filter(i=>!cl.includes(i));const groups=CGROUPS.map(g=>[g[0],[]]);
     list.forEach(i=>{const k=CGROUPS.findIndex(g=>g[1](i));groups[k][1].push(i);});
     $('#cTitle').textContent=cold?'ปลา (กก.)  •  ช่องขวา = กักกัน/รอ QC':'วัตถุดิบ บรรจุภัณฑ์ และอื่นๆ';
-    $('#rows').innerHTML=groups.filter(g=>g[1].length).map(g=>`<details class="cg"${cold?' open':''}><summary><span>${esc(g[0])}</span><span class="chip cnt"></span></summary>`+g[1].map(i=>`<div class="qrow ${cold?'fish':''}" data-item="${esc(i.name)}"><span>${esc(i.name)}</span><input class="num cq" type="number" inputmode="decimal" min="0" step="0.01" aria-label="${esc(i.name)}">${cold?'<input class="num qc" type="number" inputmode="decimal" min="0" step="0.01" placeholder="QC" aria-label="QC">':`<span class="u">${esc(i.base)}</span>`}</div>`).join('')+'</details>').join('');
+    const plRow=i=>`<div class="qrow pl" data-item="${esc(i.name)}" data-pack="${i.pack||0}"><span>${esc(i.name)}<small class="pt">${i.pack?'1 พาเลท = '+fmt(i.pack)+' '+esc(i.base):''}</small></span>`
+      +(i.pack?`<input class="num cp" type="number" inputmode="numeric" min="0" step="1" placeholder="พาเลท" aria-label="${esc(i.name)} พาเลทเต็ม">`:'<span></span>')
+      +`<input class="num cq" type="number" inputmode="numeric" min="0" step="1" placeholder="${i.pack?'เศษ':esc(i.base)}" aria-label="${esc(i.name)} ${i.pack?'เศษ':''}"></div>`;
+    $('#rows').innerHTML=(cl.length?`<details class="cg" open><summary><span>กระป๋อง ฝา • นับทุกเย็น</span><span class="chip cnt"></span></summary><p class="hint">นับของที่เหลือในคลังตอนเลิกงาน • พาเลทเต็ม + เศษที่เหลือ (${cl.map(i=>esc(i.base)).join(' / ')}) • ไม่มีเศษ ใส่ 0</p>${cl.map(plRow).join('')}</details>`:'')+groups.filter(g=>g[1].length).map(g=>`<details class="cg"${cold?' open':''}><summary><span>${esc(g[0])}</span><span class="chip cnt"></span></summary>`+g[1].map(i=>`<div class="qrow ${cold?'fish':''}" data-item="${esc(i.name)}"><span>${esc(i.name)}</span><input class="num cq" type="number" inputmode="decimal" min="0" step="0.01" aria-label="${esc(i.name)}">${cold?'<input class="num qc" type="number" inputmode="decimal" min="0" step="0.01" placeholder="QC" aria-label="QC">':`<span class="u">${esc(i.base)}</span>`}</div>`).join('')+'</details>').join('');
     tally();};
   refreshLocs=locOpts;$('#loc').onchange=rows;locOpts();
   $('#rows').addEventListener('input',tally);
   $('#q').oninput=()=>{const q=val(null,'#q');$$('#rows details.cg').forEach(d=>{let any=false;$$('.qrow',d).forEach(r=>{r.hidden=!!q&&!r.dataset.item.includes(q);if(!r.hidden)any=true;});d.hidden=!!q&&!any;if(q&&any)d.open=true;});};
   pending=()=>{const loc=val(null,'#loc'),lines=[],sum=[],errs=[],t=ctype();
-    $$('#rows .qrow').forEach(r=>{const v=r.querySelector('.cq').value.trim();if(v==='')return;const q=Number(v);if(!(q>=0)){errs.push(r.dataset.item+': ตัวเลขไม่ถูกต้อง');return;}
+    $$('#rows .qrow').forEach(r=>{const cp=r.querySelector('.cp'),pv=cp?cp.value.trim():'',lv=r.querySelector('.cq').value.trim();
+      if(r.classList.contains('pl')&&cp){if(pv===''&&lv==='')return;const a=Number(pv||0),b=Number(lv||0);if(!(a>=0)||!(b>=0)||a%1||b%1){errs.push(r.dataset.item+': ใส่จำนวนเต็ม');return;}
+        const it=itemBy(r.dataset.item),q=a*it.pack+b;lines.push({item:it.name,qty:q,qc:''});sum.push([it.name,fmt(a)+' พาเลท + เศษ '+fmt(b),fmt(q)+' '+it.base]);return;}
+      const v=lv;if(v==='')return;const q=Number(v);if(!(q>=0)){errs.push(r.dataset.item+': ตัวเลขไม่ถูกต้อง');return;}
       const it=itemBy(r.dataset.item),qc=r.querySelector('.qc')?r.querySelector('.qc').value.trim():'';lines.push({item:it.name,qty:q,qc});sum.push([it.name,qc?'กักกัน/QC '+fmt(qc):'',fmt(q,2)+' '+it.base]);});
     if(!lines.length&&!errs.length)errs.push('ยังไม่ได้กรอกยอดนับ');
     const note=val(null,'#note');
