@@ -459,6 +459,13 @@ const CL_SINCE='2026-12-06';   /* before the 6 Dec full count, cans/lids were sp
 const oneLoc=nm=>nm==='กระป๋อง'||nm==='ฝากระป๋อง'||(M().recipes||[]).some(r=>r.lines.some(l=>l.item===nm));   /* kept in คลัง only: receipts, moves, usage and auto-deduct all use คลัง */
 const NOCOLD_TXT={stock:'คลัง ไลน์ผลิต สินค้าสำเร็จรูป • ดูยอดเพื่อสั่งของ',move:'ย้ายจากคลัง ↔ ไลน์ผลิต',count:'ยอดนับจริง คลัง / ปลาค้างไลน์'};
 const sauceOn=()=>!!(B&&B.autoSauce&&M().recipes&&M().recipes.length);
+/* sauce batch size: full pots + half pots + litres of odd-size pots -> fraction of the full recipe (w = recipe water L per full pot) */
+const sauceBatches=(d,w)=>{const f=val(d,'.bf'),h=val(d,'.bh'),l=val(d,'.bl'),F=f===''?0:Number(f),H=h===''?0:Number(h),L=l===''?0:Number(l);
+  if([F,H].some(v=>isNaN(v)||v<0||v%1))return {b:0,err:'หม้อเต็ม / หม้อครึ่ง: ใส่จำนวนเต็ม'};
+  if(isNaN(L)||L<0)return {b:0,err:'หม้อไม่เต็ม: ลิตรไม่ถูกต้อง'};
+  if(L>=w)return {b:0,err:'หม้อไม่เต็มใส่ได้ไม่เกิน '+w+' ลิตร (ถ้าเต็มหม้อให้นับเป็นหม้อเต็ม)'};
+  const txt=[F?'เต็ม '+F+' หม้อ':'',H?'ครึ่ง '+H+' หม้อ':'',L?'ไม่เต็ม '+L+' ลิตร':''].filter(Boolean).join(' + ');
+  return {b:Math.round((F+H/2+L/w)*10000)/10000,txt};};
 const sauceItems=()=>sauceOn()?M().recipes.flatMap(r=>r.lines.map(l=>l.item)):[];
 function home(){
   const d=new Date(B.today+'T00:00');
@@ -739,7 +746,7 @@ function fProduce(){
   ${B.autoCans?`<div class="grid2 keep"><div class="field"><label for="badL">ฝาเสีย <span class="opt">(ถ้ามี)</span></label><input id="badL" class="num" type="number" inputmode="numeric" min="0"></div><div></div></div>
   <div class="hint">ระบบตัด <b>กระป๋อง + ฝา</b> ให้อัตโนมัติ: ใช้ = กระป๋องดี • ตัดเสีย = กระป๋องเสีย / ฝาเสีย • ไม่ต้องกรอกซ้ำในหน้า ใช้จริงสิ้นวัน</div>`:''}</section>
   ${sauceOn()?`<section class="panel"><h3>ซอสที่ใช้ <span class="opt">(ตัดวัตถุดิบซอสอัตโนมัติ)</span></h3><div class="list" id="sauces"></div><button type="button" class="add" id="addS">+ เพิ่มสูตรซอส</button>
-  <div class="hint">เลือกสูตร + จำนวนหม้อที่ต้มสำหรับสินค้านี้ • ระบบตัด กัวกัม เกลือ แป้ง น้ำตาล ฯลฯ ตามสูตร จาก ${esc(storeLoc())} • ไม่ต้องกรอกซ้ำในหน้า ใช้จริงสิ้นวัน</div></section>`:''}
+  <div class="hint">เลือกสูตร แล้วกรอกจำนวนหม้อเต็ม / หม้อครึ่ง / หม้อไม่เต็ม (ลิตร) ที่ต้มสำหรับสินค้านี้ • ระบบตัด กัวกัม เกลือ แป้ง น้ำตาล ฯลฯ ตามสูตร จาก ${esc(storeLoc())} • ไม่ต้องกรอกซ้ำในหน้า ใช้จริงสิ้นวัน</div></section>`:''}
   <section class="panel"><h3>ปลาที่ใช้จริง <span class="opt">(ตัดจากไลน์ผลิต)</span></h3><div class="list" id="lines"></div><button type="button" class="add" id="add">+ เพิ่มปลาอีกชนิด</button>
   <div class="grid2 keep"><div class="field"><label for="fw">ปลาเสีย (กก.)</label><input id="fw" class="num" type="number" inputmode="decimal" min="0" step="0.01"></div>
   <div class="field"><label for="sw">ซอสเสีย (กก.)</label><input id="sw" class="num" type="number" inputmode="decimal" min="0" step="0.01"></div></div>
@@ -751,8 +758,16 @@ function fProduce(){
     <div class="field"><span class="lbl">รูปแบบ</span>${seg('form',['ปลาตัว','ปลาตัด'],'')}</div></div>
     <div class="field"><label>ปลาใช้จริง (กก.)</label><input class="kg num" type="number" inputmode="decimal" min="0" step="0.01"></div>`,'ปลาชนิดที่');
   $('#add').onclick=add;add();
-  if(sauceOn()){const addS=()=>addLine('#sauces',`<div class="grid2 keep"><div class="field"><label>สูตรซอส</label><select class="rc"><option value="">เลือกสูตร</option>${M().recipes.map(r=>`<option>${esc(r.name)}</option>`).join('')}</select></div>
-    <div class="field"><label>จำนวนหม้อ</label><input class="bt num" type="number" inputmode="decimal" min="0" step="0.5"></div></div>`,'สูตรที่');
+  if(sauceOn()){const addS=()=>{const d=addLine('#sauces',`<div class="field"><label>สูตรซอส</label><select class="rc"><option value="">เลือกสูตร</option>${M().recipes.map(r=>`<option>${esc(r.name)}</option>`).join('')}</select></div>
+    <div class="grid2 keep"><div class="field"><label>หม้อเต็ม <span class="opt lf"></span></label><input class="bf num" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div>
+    <div class="field"><label>หม้อครึ่ง <span class="opt lh"></span></label><input class="bh num" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></div></div>
+    <div class="field"><label>หม้อไม่เต็ม (ลิตร) <span class="opt">ถ้ามี</span></label><input class="bl num" type="number" inputmode="decimal" min="0" step="1" placeholder="เช่น 150"><div class="hint">ใส่ลิตรรวมของหม้อที่ต้มไม่เต็มและไม่ใช่ครึ่งหม้อ</div></div>
+    <div class="hint sb"></div>`,'สูตรที่');
+      const upd=()=>{const r=M().recipes.find(x=>x.name===val(d,'.rc')),w=Number(r&&r.water)||600;
+        d.querySelector('.lf').textContent='('+w.toLocaleString()+' ลิตร)';d.querySelector('.lh').textContent='('+(w/2).toLocaleString()+' ลิตร)';
+        const x=sauceBatches(d,w),sb=d.querySelector('.sb');
+        sb.innerHTML=x.err?'<span style="color:var(--warn)">'+esc(x.err)+'</span>':x.b>0?'รวม = <b>'+x.b+' สูตรเต็ม</b> ('+Math.round(x.b*w).toLocaleString()+' ลิตร)'+(r?' • '+r.lines.map(l=>esc(l.item)+' '+(Math.round(l.kg*x.b*1000)/1000)+' กก.').join(' • '):''):'';};
+      d.querySelectorAll('select,input').forEach(e=>e.addEventListener('input',upd));upd();};
     $('#addS').onclick=addS;addS();}
   const check=()=>{let k=0;$$('#lines .kg').forEach(i=>k+=n(i.value)||0);$('#tVal').textContent=fmt(k,2)+' กก.';
     const g=n(val(null,'#good')),a=n(val(null,'#avg'));const c=$('#chk');
@@ -768,9 +783,11 @@ function fProduce(){
     if(B.autoCans){[['bad','กระป๋องเสีย'],['badL','ฝาเสีย']].forEach(([k,l])=>{const v=val(null,'#'+k);if(v!==''&&(!(n(v)>=0)||n(v)%1))errs.push(l+': ใส่จำนวนเต็ม');});
       sum.push(['กระป๋อง (ตัดอัตโนมัติ)','ใช้ '+fmt(good)+' • เสีย '+fmt(bc),fmt(good+bc)+' ใบ'],['ฝากระป๋อง (ตัดอัตโนมัติ)','ใช้ '+fmt(good)+' • เสีย '+fmt(bl),fmt(good+bl)+' ฝา']);}
     const sauces=[];
-    if(sauceOn()){$$('#sauces .item').forEach((d,i)=>{const rc=val(d,'.rc'),b=n(val(d,'.bt'));if(!rc&&!val(d,'.bt'))return;
-        const r=M().recipes.find(x=>x.name===rc);if(!r||!(b>0)||b>100){errs.push(`สูตรที่ ${i+1}: เลือกสูตรและกรอกจำนวนหม้อ`);return;}
-        sauces.push({recipe:r.name,batches:b});sum.push([r.name+' × '+b+' หม้อ (ตัดอัตโนมัติ)',r.lines.map(l=>l.item+' '+(Math.round(l.kg*b*1000)/1000)+' กก.').join(' • '),'']);});
+    if(sauceOn()){$$('#sauces .item').forEach((d,i)=>{const rc=val(d,'.rc');if(!rc&&!val(d,'.bf')&&!val(d,'.bh')&&!val(d,'.bl'))return;
+        const r=M().recipes.find(x=>x.name===rc),x=sauceBatches(d,Number(r&&r.water)||600),b=x.b;
+        if(x.err){errs.push(`สูตรที่ ${i+1}: ${x.err}`);return;}
+        if(!r||!(b>0)||b>100){errs.push(`สูตรที่ ${i+1}: เลือกสูตรและกรอกจำนวนหม้อ`);return;}
+        sauces.push({recipe:r.name,batches:b});sum.push([r.name+' • '+x.txt+' = '+b+' สูตรเต็ม (ตัดอัตโนมัติ)',r.lines.map(l=>l.item+' '+(Math.round(l.kg*b*1000)/1000)+' กก.').join(' • '),'']);});
       if(!sauces.length)sum.push(['⚠ ยังไม่ได้เลือกสูตรซอส','วัตถุดิบซอสจะไม่ถูกตัด ถ้าต้มซอสวันนี้ ให้กดแก้ไขแล้วเลือกสูตร','']);}
     return {errs,sum,head:'ผลิต'+(val(null,'#lot')?' • ล็อต '+val(null,'#lot'):''),payload:{sku,lot:val(null,'#lot'),good,bad:val(null,'#bad'),autoCans:!!B.autoCans,badLids:badL,sauces,fishWaste:val(null,'#fw'),sauceWaste:val(null,'#sw'),avgG:val(null,'#avg'),note:val(null,'#note'),fish}};};
 }
