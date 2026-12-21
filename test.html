@@ -562,7 +562,7 @@ function fLabor(){
     }).catch(e=>{if($('#labMsg'))$('#labMsg').textContent=e.message||e;});};
   /* ----- เช็คชื่อรายคน: ติ๊ก เต็มวัน/ครึ่งวัน/ไม่มา + ชม. OT แล้วระบบคิดเงินให้ ----- */
   const DAYS=[['1','เต็มวัน'],['h','ไม่เต็มวัน'],['0','ไม่มา']];
-  const GN={'ผลิต':'ฝ่ายผลิต','ซ่อมบำรุง':'ฝ่ายซ่อมบำรุง','แพ็ก':'ฝ่ายแพ็กกิ้ง (ฉลาก / ลงกล่อง)'},GK=Object.keys(GN);
+  const GN={'ผลิต':'ฝ่ายผลิต','แพ็ก':'ฝ่ายแพ็กกิ้ง (ฉลาก / ลงกล่อง)','ซ่อมบำรุง':'ฝ่ายซ่อมบำรุง'},GK=Object.keys(GN);
   const G0=()=>Object.fromEntries(GK.map(k=>[k,{n:0,w:0,o:0,h:0}]));
   const rowCalc=s=>{const v=segVal(null,'a_'+s.id),h=n(val(null,'#ot_'+s.id))||0,hb=$('#hrb_'+s.id);if(hb)hb.hidden=v!=='h';
     const hr=v==='1'?8:v==='0'?0:v==='h'?n(val(null,'#hr_'+s.id)):NaN;const ok=v!==''&&!isNaN(hr);
