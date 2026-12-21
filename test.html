@@ -599,19 +599,20 @@ function fLabor(){
   const draw=()=>{
     if(sp()){$('#labP').innerHTML=`<h3>สุภาภรณ์ (โรงงาน OEM)</h3><div class="hint">ค่าผลิตต่อลัง ระบบคิดอัตโนมัติจากยอดผลิต • ช่องนี้กรอกเฉพาะ<b>ยอดบิลค่าน้ำแข็ง</b> (ถ้ามี)</div>${money('ice','ค่าน้ำแข็ง (ยอดบิล บาท)')}`
       +noteF+`<div class="total"><span>รวม</span><b class="num" id="tVal">฿0</b></div><p class="hint" id="labMsg"></p>`;tally();load();return;}
-    $('#labP').innerHTML=`<div class="field"><span class="lbl">วิธีกรอก</span>${seg('labMode',[['tick','เช็คชื่อรายคน'],['sum','กรอกยอดรวม']],mode)}</div>`
+    if(!B.isAdmin)mode='tick'; /* กรอกยอดรวม = admin only (backfill) */
+    $('#labP').innerHTML=(B.isAdmin?`<div class="field"><span class="lbl">วิธีกรอก <small>(กรอกยอดรวม เห็นเฉพาะแอดมิน ไว้กรอกย้อนหลัง)</small></span>${seg('labMode',[['tick','เช็คชื่อรายคน'],['sum','กรอกยอดรวม']],mode)}</div>`:'')
       +(tick()?`<div class="hint">เลือก <b>เต็มวัน / ไม่เต็มวัน / ไม่มา</b> ให้ทุกคน (ไม่เต็มวัน ใส่จำนวนชั่วโมงที่ทำ) และใส่ <b>ชม. OT</b> (ถ้ามี) • ระบบคิดค่าแรงและ OT ให้เอง</div><div id="attList"></div>`
         :`<h3>ค่าแรงรวมของวัน (บาท)</h3><div class="hint">ใส่<b>ยอดรวมทั้งวัน</b> ไม่ต้องแยกรายคน • ไม่มี OT เว้นว่างหรือใส่ 0</div><div class="grid2">${money('wP','ค่าแรงฝ่ายผลิต')}${money('otP','OT ฝ่ายผลิต')}</div><div class="grid2">${money('wK','ค่าแรงฝ่ายแพ็ก')}${money('otK','OT ฝ่ายแพ็ก')}</div>`)
       +noteF+`<div class="total"><span>รวม</span><b class="num" id="tVal">฿0</b></div>${tick()?'<p class="hint" id="tBreak"></p>':''}<p class="hint" id="labMsg"></p>`
       +(tick()?`<details id="monD"><summary>สรุปรายคนทั้งเดือน (ไว้ทำเงินเดือน)</summary><div id="monBox"></div></details>`:'');
-    $('[data-seg="labMode"]').addEventListener('segchange',e=>{e.stopPropagation();mode=e.detail;staff=null;draw();});
+    if(B.isAdmin)$('[data-seg="labMode"]').addEventListener('segchange',e=>{e.stopPropagation();mode=e.detail;staff=null;draw();});
     if(tick()){$('#monD').addEventListener('toggle',e=>{if(e.target.open)loadMonth();});loadTick();}else{tally();load();}};
   $('#labP').addEventListener('input',()=>tick()?tickTally():tally());
   $('#labP').addEventListener('segchange',e=>{const k=e.target.dataset&&e.target.dataset.seg;if(tick()&&k&&k.indexOf('a_')===0)tickTally();});
   refreshLocs=()=>{staff=null;draw();};$('#date').addEventListener('change',()=>{staff=null;if(tick()){loadTick();if($('#monD'))$('#monD').open=false;}else load();});draw();
   pending=()=>{
     if(tick()){const errs=[],sum=[],rows=[],miss=[];
-      if(!staff||!staff.length)return{errs:[staff?'ยังไม่มีรายชื่อพนักงาน ใช้ "กรอกยอดรวม" ไปก่อน':'รอโหลดรายชื่อก่อน'],sum,head:'',payload:{}};
+      if(!staff||!staff.length)return{errs:[staff?(B.isAdmin?'ยังไม่มีรายชื่อพนักงาน ใช้ "กรอกยอดรวม" ไปก่อน':'ยังไม่มีรายชื่อพนักงาน แจ้งออฟฟิศ'):'รอโหลดรายชื่อก่อน'],sum,head:'',payload:{}};
       const g=G0();
       staff.forEach(s=>{const c=rowCalc(s);if(c.v==='h'&&!(c.hr>0&&c.hr<8)){errs.push(s.name+': ใส่ชั่วโมงที่ทำ (0.5–7.5)');return;}if(c.d==null){miss.push(s.name);return;}
         if(!(c.h>=0&&c.h<=16))errs.push(s.name+': ชม. OT ไม่ถูกต้อง');
