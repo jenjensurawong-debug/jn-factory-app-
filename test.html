@@ -550,7 +550,7 @@ function fLabor(){
   const money=(id,lab)=>`<div class="field"><label for="${id}">${lab}</label><input id="${id}" class="num lab" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></div>`;
   const noteF=`<div class="field"><label for="note">หมายเหตุ <span class="opt">(ถ้ามี)</span></label><textarea id="note"></textarea></div>`;
   const sp=()=>false;
-  let mode='tick', staff=null, ot3=false;   // tick = เช็คชื่อรายคน (default), sum = กรอกยอดรวม (แบบเดิม)
+  let mode='tick', staff=null, ot3=false, holN='';   // tick = เช็คชื่อรายคน (default), sum = กรอกยอดรวม (แบบเดิม)
   const tick=()=>mode==='tick'&&!sp();
   /* ----- แบบเดิม: ยอดรวมของวัน ----- */
   const tally=()=>{const t=$('#tVal');if(!t)return;let s=0;$$('#labP .lab').forEach(x=>s+=n(x.value)||0);t.textContent='฿'+fmt(s,2);};
@@ -566,7 +566,7 @@ function fLabor(){
   const G0=()=>Object.fromEntries(GK.map(k=>[k,{n:0,w:0,o:0,h:0}]));
   const rowCalc=s=>{const v=segVal(null,'a_'+s.id),h=n(val(null,'#ot_'+s.id))||0,hb=$('#hrb_'+s.id);if(hb)hb.hidden=v!=='h';
     const hr=v==='1'?8:v==='0'?0:v==='h'?n(val(null,'#hr_'+s.id)):NaN;const ok=v!==''&&!isNaN(hr);
-    return{v,hr:ok?hr:null,d:ok?hr/8:null,h,w:ok?(s.monthly?s.dayRate:s.dayRate/8*hr):0,o:(s.otHour||s.dayRate/8)*h*(ot3?2:1.5)};};
+    return{v,hr:ok?hr:null,d:ok?hr/8:null,h,w:ok?(ot3?(s.monthly?s.dayRate:0)+(s.holHour||0)*hr:(s.monthly?s.dayRate:s.dayRate/8*hr)):0,o:(s.otHour||s.dayRate/8)*h*(s.otMult||(ot3?3:1.5))};};
   const tickTally=()=>{const t=$('#tVal');if(!t||!staff)return;const g=G0();let left=0;
     staff.forEach(s=>{const c=rowCalc(s);const r=$('#amt_'+s.id);if(c.d==null){left++;if(r)r.textContent='';return;}if(c.d>0||c.h>0)g[s.group].n++;g[s.group].w+=c.w;g[s.group].o+=c.o;
       if(r)r.textContent=c.w+c.o>0?'฿'+fmt(c.w+c.o,0):'–';});
@@ -575,15 +575,15 @@ function fLabor(){
   const loadTick=()=>{const p=$('#attList');if(!p)return;p.innerHTML='<p class="hint">กำลังโหลดรายชื่อ…</p>';
     run('getAttendDay',val(null,'#date'),factory).then(d=>{if(!$('#attList'))return;staff=d.staff||[];
       if(!staff.length){p.innerHTML='<p class="hint warn">ยังไม่มีรายชื่อพนักงานของโรงงานนี้ในไฟล์ค่าแรง (แท็บ พนักงานรายวัน) • ใช้ "กรอกยอดรวม" ไปก่อน</p>';tickTally();return;}
-      const sv=d.saved&&d.saved.rows||{};ot3=!!(d.saved&&d.saved.holiday);
+      const sv=d.saved&&d.saved.rows||{};holN=d.holiday||'';ot3=!!holN;
       const grp=k=>staff.filter(s=>s.group===k);
-      p.innerHTML=`<div class="field"><span class="lbl">ประเภทวัน</span>${seg('dayType',[['n','วันปกติ (OT ×1.5)'],['h','วันอาทิตย์ / วันหยุด (OT ×2)']],ot3?'h':'n')}</div>
+      p.innerHTML=(ot3?`<div class="hint warn"><b>วันหยุด: ${esc(holN)}</b> • ทำงานในเวลาปกติ: รายวัน ×2 / รายเดือน +×1 (นอกจากเงินเดือน) • OT ×3 (ตามกฎหมายแรงงาน)</div>`
+          :`<div class="hint">วันทำงานปกติ • OT ×1.5${B.isAdmin?' • วันหยุดนักขัตฤกษ์ เพิ่มได้ที่แท็บ "วันหยุด" ในไฟล์ค่าแรง':''}</div>`)+`
         <button type="button" class="ghost" id="allIn">ติ๊ก "เต็มวัน" ให้ทุกคนที่ยังไม่ได้เลือก</button>`
         +GK.filter(k=>grp(k).length).map(k=>`<h3>${GN[k]} (${grp(k).length} คน)</h3>`+grp(k).map(s=>{const o=d.saved?(sv[s.id]||{day:0,ot:0}):null;
-          return `<div class="att"><div class="att-h"><b>${esc(s.name)}</b><span class="hint">${esc(s.job)} • ${s.monthly?`รายเดือน ฿${fmt(s.salary,0)} ÷ ${s.workDays} วันทำงาน = ฿${fmt(s.dayRate,2)}/วัน`:`฿${fmt(s.dayRate,0)}/วัน`}</span><b class="num amt" id="amt_${esc(s.id)}"></b></div>
+          return `<div class="att"><div class="att-h"><b>${esc(s.name)}</b><span class="hint">${esc(s.job)} • ${s.monthly?`รายเดือน ฿${fmt(s.salary,0)}${ot3?'':` ÷ ${s.workDays} วันทำงาน = ฿${fmt(s.dayRate,2)}/วัน`}`:`฿${fmt(s.dayRate,0)}/วัน`}${ot3?` • ทำวันหยุด ฿${fmt(s.holHour||0,2)}/ชม.`:''}</span><b class="num amt" id="amt_${esc(s.id)}"></b></div>
           <div class="att-r">${seg('a_'+s.id,DAYS,o?(o.day>=1?'1':o.day>0?'h':'0'):'')}<input id="ot_${esc(s.id)}" class="num" type="number" inputmode="decimal" min="0" max="16" step="0.5" placeholder="OT" aria-label="OT ชม. ${esc(s.name)}" value="${o&&o.ot?o.ot:''}"></div><div class="att-hr" id="hrb_${esc(s.id)}" ${o&&o.day>0&&o.day<1?'':'hidden'}><label for="hr_${esc(s.id)}">ทำงานกี่ชั่วโมง (ไม่รวม OT)</label><input id="hr_${esc(s.id)}" class="num" type="number" inputmode="decimal" min="0.5" max="7.5" step="0.5" placeholder="เช่น 4" value="${o&&o.day>0&&o.day<1?+(o.day*8).toFixed(2):''}"></div></div>`;}).join('')).join('');
       $('#allIn').onclick=()=>{staff.forEach(s=>{if(segVal(null,'a_'+s.id)==='')$(`[data-seg="a_${s.id}"] [data-v="1"]`).setAttribute('aria-pressed','true');});tickTally();};
-      $('[data-seg="dayType"]').addEventListener('segchange',e=>{ot3=e.detail==='h';tickTally();});
       $('#labMsg').innerHTML=d.saved?`มีข้อมูลแล้ว (บันทึกโดย ${esc(d.saved.by||'')} ${esc(d.saved.at||'')}) • <b>บันทึกใหม่จะแทนที่ของเดิม</b>`:'ยังไม่มีข้อมูลของวันนี้';
       tickTally();
     }).catch(e=>{if($('#attList'))$('#attList').innerHTML=`<p class="hint warn">${esc(e.message||e)}</p>`;});};
@@ -593,7 +593,7 @@ function fLabor(){
       if(!rs.length){b.innerHTML='<p class="hint">ยังไม่มีการเช็คชื่อในเดือนนี้</p>';return;}
       const T=rs.reduce((a,r)=>(a.d+=r.days,a.h+=r.ot+r.ot3,a.w+=r.wage,a.o+=r.otPay,a),{d:0,h:0,w:0,o:0});
       b.innerHTML=`<div class="att-tbl"><table><thead><tr><th>ชื่อ</th><th>วัน (เทียบ)</th><th>OT ชม.</th><th>ค่าแรง</th><th>OT ฿</th></tr></thead><tbody>`
-        +rs.map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${fmt(r.days,1)}</td><td class="num">${fmt(r.ot,1)}${r.ot3?` <small>(+${fmt(r.ot3,1)} ×2)</small>`:''}</td><td class="num">${fmt(r.wage,0)}</td><td class="num">${fmt(r.otPay,0)}</td></tr>`).join('')
+        +rs.map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${fmt(r.days,1)}</td><td class="num">${fmt(r.ot,1)}${r.ot3?` <small>(+${fmt(r.ot3,1)} ×3)</small>`:''}</td><td class="num">${fmt(r.wage,0)}</td><td class="num">${fmt(r.otPay,0)}</td></tr>`).join('')
         +`<tr><th>รวม</th><th class="num">${fmt(T.d,1)}</th><th class="num">${fmt(T.h,1)}</th><th class="num">${fmt(T.w,0)}</th><th class="num">${fmt(T.o,0)}</th></tr></tbody></table></div>`;
     }).catch(e=>{if($('#monBox'))$('#monBox').innerHTML=`<p class="hint warn">${esc(e.message||e)}</p>`;});};
   const draw=()=>{
@@ -619,7 +619,7 @@ function fLabor(){
         if(c.d>0||c.h>0)g[s.group].n++;g[s.group].w+=c.w;g[s.group].o+=c.o;g[s.group].h+=c.h;rows.push({id:s.id,hrs:c.hr,ot:c.h});});
       if(miss.length)errs.push('ยังไม่ได้เลือก เต็มวัน/ไม่เต็มวัน/ไม่มา: '+miss.join(', '));
       if(!errs.length&&!rows.some(r=>r.hrs>0||r.ot>0))errs.push('ยังไม่ได้ติ๊กใครมาทำงาน');
-      let tot=0;GK.forEach(k=>{if(!g[k].n&&!g[k].w)return;sum.push([GN[k],`มา ${g[k].n} คน • OT ${fmt(g[k].h,1)} ชม.`,'']);sum.push(['ค่าแรง'+k,'',fmt(g[k].w,2)+' บาท']);sum.push(['OT '+k,ot3?'วันหยุด ×2':'×1.5',fmt(g[k].o,2)+' บาท']);tot+=g[k].w+g[k].o;});
+      let tot=0;GK.forEach(k=>{if(!g[k].n&&!g[k].w)return;sum.push([GN[k],`มา ${g[k].n} คน • OT ${fmt(g[k].h,1)} ชม.`,'']);sum.push(['ค่าแรง'+k,'',fmt(g[k].w,2)+' บาท']);sum.push(['OT '+k,ot3?'วันหยุด ×3':'×1.5',fmt(g[k].o,2)+' บาท']);tot+=g[k].w+g[k].o;});
       sum.push(['รวม','',fmt(tot,2)+' บาท']);
       return {errs,sum,head:'ค่าแรง / OT (เช็คชื่อ)',kind:'attend',payload:{rows,holiday:ot3,note:val(null,'#note')}};}
     const errs=[],sum=[],ks=sp()?[['ice','ค่าน้ำแข็ง (ยอดบิล)']]:[['wP','ค่าแรงฝ่ายผลิต'],['otP','OT ฝ่ายผลิต'],['wK','ค่าแรงฝ่ายแพ็ก'],['otK','OT ฝ่ายแพ็ก']];const p={note:val(null,'#note')};let any=false,tot=0;
